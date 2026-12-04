@@ -48,8 +48,8 @@ extensions.configure<ApplicationExtension> {
 
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
-            isDebuggable = true
+            isMinifyEnabled = true
+            isDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
