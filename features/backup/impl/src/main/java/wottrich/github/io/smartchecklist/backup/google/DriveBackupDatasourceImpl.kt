@@ -1,7 +1,6 @@
 package wottrich.github.io.smartchecklist.backup.google
 
 import com.google.api.client.googleapis.javanet.GoogleNetHttpTransport
-import com.google.api.client.googleapis.json.GoogleJsonResponseException
 import com.google.api.client.http.HttpRequestInitializer
 import com.google.api.client.http.InputStreamContent
 import com.google.api.client.json.gson.GsonFactory
@@ -63,17 +62,15 @@ internal class DriveBackupDatasourceImpl(
 
     /** `null` when the file does not exist in the `appDataFolder` space. */
     private fun findFileId(drive: Drive, fileName: String): String? {
-        return try {
-            val files = drive.files()
-                .list()
-                .setQ("name = '$fileName' and '$APP_DATA_FOLDER' in parents")
-                .setSpaces(APP_DATA_FOLDER)
-                .execute()
-            files.files.firstOrNull()?.id
-        } catch (expected: GoogleJsonResponseException) {
-            // Drive answers 404 for empty appDataFolder listings on fresh accounts.
-            if (expected.statusCode == 404) null else throw expected
-        }
+        val files = drive.files()
+            .list()
+            .setQ("name = '$fileName' and '$APP_DATA_FOLDER' in parents")
+            .setSpaces(APP_DATA_FOLDER)
+            .execute()
+        // An appDataFolder with no matches answers an empty file list (HTTP 200);
+        // any HTTP error propagates so it is reported as DriveIoError, not as
+        // "no backup found".
+        return files.files.firstOrNull()?.id
     }
 
     private fun buildDrive(accessToken: String): Drive {
