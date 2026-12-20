@@ -15,6 +15,7 @@ import wottrich.github.io.smartchecklist.backup.domain.CreateBackupUseCase
 import wottrich.github.io.smartchecklist.backup.domain.DisconnectGoogleDriveUseCase
 import wottrich.github.io.smartchecklist.backup.domain.GetBackupStatusUseCase
 import wottrich.github.io.smartchecklist.backup.domain.RestoreBackupUseCase
+import wottrich.github.io.smartchecklist.backup.domain.SetAutoBackupEnabledUseCase
 import wottrich.github.io.smartchecklist.backup.google.FakeGoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiActions
@@ -35,6 +36,7 @@ class BackupViewModelTest : BaseUnitTest() {
     private val disconnectGoogleDriveUseCase: DisconnectGoogleDriveUseCase = mockk()
     private val createBackupUseCase: CreateBackupUseCase = mockk()
     private val restoreBackupUseCase: RestoreBackupUseCase = mockk()
+    private val setAutoBackupEnabledUseCase: SetAutoBackupEnabledUseCase = mockk()
     private val grantedOutcome =
         GoogleDriveAuthorization.AuthorizationOutcome.Granted(accessToken = "token", accountEmail = "user@gmail.com")
     private val googleDriveAuthorization = FakeGoogleDriveAuthorization(grantedOutcome)
@@ -48,6 +50,7 @@ class BackupViewModelTest : BaseUnitTest() {
             disconnectGoogleDriveUseCase = disconnectGoogleDriveUseCase,
             createBackupUseCase = createBackupUseCase,
             restoreBackupUseCase = restoreBackupUseCase,
+            setAutoBackupEnabledUseCase = setAutoBackupEnabledUseCase,
             googleDriveAuthorization = googleDriveAuthorization
         )
     }
@@ -56,12 +59,14 @@ class BackupViewModelTest : BaseUnitTest() {
         email: String?,
         lastBackupDate: Long? = null,
         isConnected: Boolean = true,
+        isAutoBackupEnabled: Boolean = false,
     ) {
         coEvery { getBackupStatusUseCase() } returns Result.success(
             BackupStatusModel(
                 isConnected = isConnected,
                 connectedAccountEmail = email,
-                lastBackupDate = lastBackupDate
+                lastBackupDate = lastBackupDate,
+                isAutoBackupEnabled = isAutoBackupEnabled
             )
         )
     }
@@ -87,7 +92,8 @@ class BackupViewModelTest : BaseUnitTest() {
                 BackupStatusModel(
                     isConnected = true,
                     connectedAccountEmail = null,
-                    lastBackupDate = null
+                    lastBackupDate = null,
+                    isAutoBackupEnabled = false
                 )
             )
             buildSut()
@@ -129,7 +135,8 @@ class BackupViewModelTest : BaseUnitTest() {
                 BackupStatusModel(
                     isConnected = true,
                     connectedAccountEmail = "user@gmail.com",
-                    lastBackupDate = null
+                    lastBackupDate = null,
+                    isAutoBackupEnabled = false
                 )
             )
             buildSut()
@@ -216,6 +223,47 @@ class BackupViewModelTest : BaseUnitTest() {
                 BackupUiEffects.ShowSnackbar(R.string.backup_error_no_backup_found),
                 effect
             )
+        }
+
+    @Test
+    fun `GIVEN a persisted auto backup preference WHEN the viewmodel is created THEN the overview state must show it`() =
+        runBlockingUnitTest {
+            stubStatus(email = "user@gmail.com", isAutoBackupEnabled = true)
+
+            buildSut()
+
+            val state = sut.uiState.first()
+            assertTrue(state is BackupUiState.Overview)
+            assertEquals(true, (state as BackupUiState.Overview).isAutoBackupEnabled)
+        }
+
+    @Test
+    fun `GIVEN the toggle is switched on WHEN SetAutoBackupEnabledAction is sent THEN the use case must be called and the state refreshed`() =
+        runBlockingUnitTest {
+            stubStatus(email = "user@gmail.com", isAutoBackupEnabled = false)
+            coEvery { setAutoBackupEnabledUseCase(true) } returns successEmptyResult()
+            buildSut()
+            // The refreshed status after persisting the preference:
+            stubStatus(email = "user@gmail.com", isAutoBackupEnabled = true)
+
+            sut.sendAction(BackupUiActions.Action.SetAutoBackupEnabledAction(isEnabled = true))
+
+            val state = sut.uiState.first()
+            assertTrue(state is BackupUiState.Overview)
+            assertEquals(true, (state as BackupUiState.Overview).isAutoBackupEnabled)
+        }
+
+    @Test
+    fun `GIVEN the toggle change fails WHEN SetAutoBackupEnabledAction is sent THEN a snackbar error effect must be emitted`() =
+        runBlockingUnitTest {
+            stubStatus(email = "user@gmail.com")
+            coEvery { setAutoBackupEnabledUseCase(false) } returns failureWith(BackupError.DriveIoError(java.io.IOException()))
+            buildSut()
+
+            sut.sendAction(BackupUiActions.Action.SetAutoBackupEnabledAction(isEnabled = false))
+
+            val effect = sut.uiEffects.first()
+            assertEquals(BackupUiEffects.ShowSnackbar(R.string.backup_error_drive_io), effect)
         }
 
     private fun <T> failureWith(exception: Exception): Result<T> =

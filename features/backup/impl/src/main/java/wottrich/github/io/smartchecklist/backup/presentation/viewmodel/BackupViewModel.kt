@@ -11,6 +11,7 @@ import wottrich.github.io.smartchecklist.backup.domain.CreateBackupUseCase
 import wottrich.github.io.smartchecklist.backup.domain.DisconnectGoogleDriveUseCase
 import wottrich.github.io.smartchecklist.backup.domain.GetBackupStatusUseCase
 import wottrich.github.io.smartchecklist.backup.domain.RestoreBackupUseCase
+import wottrich.github.io.smartchecklist.backup.domain.SetAutoBackupEnabledUseCase
 import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiActions
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiEffects
@@ -35,6 +36,7 @@ class BackupViewModel(
     private val disconnectGoogleDriveUseCase: DisconnectGoogleDriveUseCase,
     private val createBackupUseCase: CreateBackupUseCase,
     private val restoreBackupUseCase: RestoreBackupUseCase,
+    private val setAutoBackupEnabledUseCase: SetAutoBackupEnabledUseCase,
     private val googleDriveAuthorization: GoogleDriveAuthorization,
 ) : BaseViewModel(dispatchersProviders), BackupUiActions {
 
@@ -61,6 +63,7 @@ class BackupViewModel(
             BackupUiActions.Action.DisconnectAction -> onDisconnectAction()
             BackupUiActions.Action.BackupNowAction -> onBackupNowAction()
             BackupUiActions.Action.RestoreAction -> onRestoreAction()
+            is BackupUiActions.Action.SetAutoBackupEnabledAction -> onSetAutoBackupEnabledAction(action)
             is BackupUiActions.Action.ConsentCompletedAction -> onConsentCompletedAction(action)
             BackupUiActions.Action.ConsentCanceledAction -> onConsentCanceledAction()
         }
@@ -129,9 +132,25 @@ class BackupViewModel(
         launchIO {
             disconnectGoogleDriveUseCase()
                 .onSuccess {
-                    showOverview(BackupStatusModel(isConnected = false, connectedAccountEmail = null, lastBackupDate = null))
+                    // Re-reads the persisted status instead of building it by hand:
+                    // the auto-backup preference survives disconnects, so the fresh
+                    // state must come from storage.
+                    refreshOverview()
                     _uiEffects.emit(BackupUiEffects.ShowSnackbar(R.string.backup_disconnected))
                 }
+                .onFailure { exception -> handleFailure(exception) }
+        }
+    }
+
+    /**
+     * Persists the auto-backup preference; scheduling/cancelling the periodic
+     * work is the repository's concern. A local preference write — no working
+     * state, the toggle settles as soon as the refreshed status arrives.
+     */
+    private fun onSetAutoBackupEnabledAction(action: BackupUiActions.Action.SetAutoBackupEnabledAction) {
+        launchIO {
+            setAutoBackupEnabledUseCase(action.isEnabled)
+                .onSuccess { refreshOverview() }
                 .onFailure { exception -> handleFailure(exception) }
         }
     }
@@ -176,6 +195,7 @@ class BackupViewModel(
             connectedAccountEmail = status.connectedAccountEmail,
             lastBackupDate = status.lastBackupDate,
             isWorking = isWorking,
+            isAutoBackupEnabled = status.isAutoBackupEnabled,
         )
     }
 

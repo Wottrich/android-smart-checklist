@@ -11,6 +11,7 @@ import wottrich.github.io.smartchecklist.backup.domain.BackupError
 import wottrich.github.io.smartchecklist.backup.google.DriveBackupDatasource
 import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.google.GoogleDriveBackupConfig
+import wottrich.github.io.smartchecklist.backup.worker.AutoBackupScheduler
 import wottrich.github.io.smartchecklist.coroutines.UseCase
 import wottrich.github.io.smartchecklist.coroutines.base.Result
 import wottrich.github.io.smartchecklist.coroutines.dispatcher.DispatchersProviders
@@ -34,12 +35,14 @@ internal class BackupRepositoryImpl(
     private val googleDriveAuthorization: GoogleDriveAuthorization,
     private val backupPreferencesDatasource: BackupPreferencesDatasource,
     private val backupFileSerializer: BackupFileSerializer,
+    private val autoBackupScheduler: AutoBackupScheduler,
 ) : BackupRepository {
 
     override suspend fun getBackupStatus(): BackupStatusModel = BackupStatusModel(
         isConnected = backupPreferencesDatasource.isConnected(),
         connectedAccountEmail = backupPreferencesDatasource.getConnectedAccountEmail(),
-        lastBackupDate = backupPreferencesDatasource.getLastBackupDate()
+        lastBackupDate = backupPreferencesDatasource.getLastBackupDate(),
+        isAutoBackupEnabled = backupPreferencesDatasource.isAutoBackupEnabled()
     )
 
     override suspend fun connect(): Result<BackupStatusModel> {
@@ -55,6 +58,7 @@ internal class BackupRepositoryImpl(
                 connectedAccountEmail = granted.accountEmail,
                 lastBackupDate = backupPreferencesDatasource.getLastBackupDate()
             )
+            syncAutoBackupSchedule()
             getBackupStatus()
         }
         return Result.success(status)
@@ -63,12 +67,36 @@ internal class BackupRepositoryImpl(
     override suspend fun disconnect(): Result<UseCase.Empty> {
         return withContext(dispatchersProviders.io) {
             googleDriveAuthorization.revokeAccess()
+            autoBackupScheduler.cancelAutoBackup()
             backupPreferencesDatasource.setConnectionState(
                 connected = false,
                 connectedAccountEmail = null,
                 lastBackupDate = null
             )
             Result.success(UseCase.Empty())
+        }
+    }
+
+    override suspend fun setAutoBackupEnabled(enabled: Boolean): Result<UseCase.Empty> {
+        return withContext(dispatchersProviders.io) {
+            backupPreferencesDatasource.setAutoBackupEnabled(enabled)
+            syncAutoBackupSchedule()
+            Result.success(UseCase.Empty())
+        }
+    }
+
+    /**
+     * Keeps the periodic work in step with the persisted preference — safe to call
+     * repeatedly (`KEEP` never resets the schedule timer). While disconnected
+     * nothing is scheduled; connecting again later resumes the schedule.
+     */
+    private fun syncAutoBackupSchedule() {
+        val canAutoBackup = backupPreferencesDatasource.isConnected() &&
+            backupPreferencesDatasource.isAutoBackupEnabled()
+        if (canAutoBackup) {
+            autoBackupScheduler.scheduleAutoBackup()
+        } else {
+            autoBackupScheduler.cancelAutoBackup()
         }
     }
 

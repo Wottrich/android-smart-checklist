@@ -5,7 +5,8 @@ import android.content.Context
 /**
  * Key-value storage of the backup feature — the first of its kind in the app.
  * Deliberately stores **no tokens**, only non-secret display state:
- * connection flag, connected account email and last backup date.
+ * connection flag, connected account email, last backup date and the
+ * auto-backup user preference.
  */
 interface BackupPreferencesDatasource {
 
@@ -19,6 +20,10 @@ interface BackupPreferencesDatasource {
     fun getLastBackupDate(): Long?
 
     fun setLastBackupDate(date: Long?)
+
+    fun isAutoBackupEnabled(): Boolean
+
+    fun setAutoBackupEnabled(enabled: Boolean)
 }
 
 internal class BackupPreferencesDatasourceImpl(
@@ -65,10 +70,18 @@ internal class BackupPreferencesDatasourceImpl(
         }.apply()
     }
 
+    override fun isAutoBackupEnabled(): Boolean =
+        preferences.getBoolean(KEY_AUTO_BACKUP_ENABLED, false)
+
+    override fun setAutoBackupEnabled(enabled: Boolean) {
+        preferences.edit().putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled).apply()
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "backup_prefs"
         const val KEY_CONNECTED = "connected"
         const val KEY_CONNECTED_ACCOUNT_EMAIL = "connectedAccountEmail"
         const val KEY_LAST_BACKUP_DATE = "lastBackupDate"
+        const val KEY_AUTO_BACKUP_ENABLED = "autoBackupEnabled"
     }
 }

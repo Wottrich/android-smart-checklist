@@ -9,5 +9,6 @@ sealed class BackupUiState {
         val connectedAccountEmail: String?,
         val lastBackupDate: Long?,
         val isWorking: Boolean,
+        val isAutoBackupEnabled: Boolean,
     ) : BackupUiState()
 }

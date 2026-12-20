@@ -13,3 +13,6 @@ abstract class DisconnectGoogleDriveUseCase : KotlinResultUseCase<UseCase.None, 
 abstract class CreateBackupUseCase : KotlinResultUseCase<UseCase.None, UseCase.Empty>()
 
 abstract class RestoreBackupUseCase : KotlinResultUseCase<UseCase.None, UseCase.Empty>()
+
+/** Parameter is the new `isAutoBackupEnabled` value. */
+abstract class SetAutoBackupEnabledUseCase : KotlinResultUseCase<Boolean, UseCase.Empty>()

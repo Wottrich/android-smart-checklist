@@ -25,6 +25,12 @@ interface BackupRepository {
     suspend fun createBackup(): Result<UseCase.Empty>
 
     suspend fun restoreBackup(): Result<UseCase.Empty>
+
+    /**
+     * Persists the auto-backup preference and syncs the periodic schedule with it
+     * (only while connected — connecting again later resumes the schedule).
+     */
+    suspend fun setAutoBackupEnabled(enabled: Boolean): Result<UseCase.Empty>
 }
 
 /**
@@ -33,9 +39,12 @@ interface BackupRepository {
  * not always expose the account email.
  * @param connectedAccountEmail best-effort display info, null when unknown.
  * @param lastBackupDate epoch millis, null means "never backed up".
+ * @param isAutoBackupEnabled the auto-backup user preference — a *preference*, so
+ * it persists across disconnects; backups only actually run while connected.
  */
 data class BackupStatusModel(
     val isConnected: Boolean,
     val connectedAccountEmail: String?,
     val lastBackupDate: Long?,
+    val isAutoBackupEnabled: Boolean,
 )

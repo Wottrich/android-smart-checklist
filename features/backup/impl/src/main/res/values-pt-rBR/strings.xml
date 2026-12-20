@@ -7,6 +7,8 @@
     <string name="backup_connected">Conectado ao Google Drive</string>
     <string name="backup_disconnect">Desconectar</string>
     <string name="backup_backup_now">Fazer backup agora</string>
+    <string name="backup_auto_backup">Backup automático</string>
+    <string name="backup_auto_backup_description">Faz backup dos seus dados no Google Drive uma vez por dia enquanto conectado.</string>
     <string name="backup_last_backup_date">Último backup: %s</string>
     <string name="backup_never_backed_up">Nenhum backup feito</string>
     <string name="backup_restore">Restaurar backup</string>
