@@ -22,6 +22,7 @@ dependencies {
 
     // Google Drive backup (issue #94) — the only networked feature of the app.
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.android.work.runtime.ktx)
     implementation(libs.coroutines.play.services)
     implementation(libs.play.services.auth) {
         exclude(group = "com.google.guava", module = "listenablefuture")

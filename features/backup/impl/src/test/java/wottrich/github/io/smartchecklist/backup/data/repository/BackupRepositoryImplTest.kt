@@ -21,6 +21,7 @@ import wottrich.github.io.smartchecklist.backup.google.DriveBackupDatasource
 import wottrich.github.io.smartchecklist.backup.google.FakeGoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.google.GoogleDriveBackupConfig
+import wottrich.github.io.smartchecklist.backup.worker.AutoBackupScheduler
 import wottrich.github.io.smartchecklist.coroutines.base.Result
 import wottrich.github.io.smartchecklist.coroutines.dispatcher.DispatchersProviders
 import wottrich.github.io.smartchecklist.datasource.data.datasource.ChecklistDatasource
@@ -37,6 +38,7 @@ class BackupRepositoryImplTest : BaseUnitTest() {
     private val driveBackupDatasource: DriveBackupDatasource = mockk()
     private val backupPreferencesDatasource: BackupPreferencesDatasource = mockk(relaxed = true)
     private val backupFileSerializer: BackupFileSerializer = mockk()
+    private val autoBackupScheduler: AutoBackupScheduler = mockk(relaxed = true)
 
     private val grantedOutcome =
         GoogleDriveAuthorization.AuthorizationOutcome.Granted(accessToken = "token", accountEmail = "user@gmail.com")
@@ -51,7 +53,8 @@ class BackupRepositoryImplTest : BaseUnitTest() {
             driveBackupDatasource = driveBackupDatasource,
             googleDriveAuthorization = googleDriveAuthorization,
             backupPreferencesDatasource = backupPreferencesDatasource,
-            backupFileSerializer = backupFileSerializer
+            backupFileSerializer = backupFileSerializer,
+            autoBackupScheduler = autoBackupScheduler
         )
     }
 
@@ -61,12 +64,14 @@ class BackupRepositoryImplTest : BaseUnitTest() {
             coEvery { backupPreferencesDatasource.isConnected() } returns true
             coEvery { backupPreferencesDatasource.getConnectedAccountEmail() } returns "user@gmail.com"
             coEvery { backupPreferencesDatasource.getLastBackupDate() } returns 1000L
+            coEvery { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
 
             val status = sut.getBackupStatus()
 
             assertEquals(true, status.isConnected)
             assertEquals("user@gmail.com", status.connectedAccountEmail)
             assertEquals(1000L, status.lastBackupDate)
+            assertEquals(true, status.isAutoBackupEnabled)
         }
 
     @Test
@@ -218,6 +223,67 @@ class BackupRepositoryImplTest : BaseUnitTest() {
                     lastBackupDate = null
                 )
             }
+            verify(exactly = 1) { autoBackupScheduler.cancelAutoBackup() }
+        }
+
+    @Test
+    fun `GIVEN auto backup enabled WHEN connect is called THEN the periodic work must be scheduled`() =
+        runBlockingUnitTest {
+            coEvery { backupPreferencesDatasource.isConnected() } returns true
+            coEvery { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
+
+            sut.connect()
+
+            verify(exactly = 1) { autoBackupScheduler.scheduleAutoBackup() }
+        }
+
+    @Test
+    fun `GIVEN auto backup disabled WHEN connect is called THEN the periodic work must not be scheduled`() =
+        runBlockingUnitTest {
+            coEvery { backupPreferencesDatasource.isAutoBackupEnabled() } returns false
+
+            sut.connect()
+
+            verify(exactly = 0) { autoBackupScheduler.scheduleAutoBackup() }
+        }
+
+    @Test
+    fun `GIVEN a connected account WHEN auto backup is enabled THEN the preference must be persisted and the periodic work scheduled`() =
+        runBlockingUnitTest {
+            coEvery { backupPreferencesDatasource.isConnected() } returns true
+            // The stateless mock cannot reflect the write above, so the read is
+            // stubbed to the persisted value:
+            coEvery { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
+
+            val result = sut.setAutoBackupEnabled(enabled = true)
+
+            assertTrue(result.isSuccess)
+            verify(exactly = 1) { backupPreferencesDatasource.setAutoBackupEnabled(enabled = true) }
+            verify(exactly = 1) { autoBackupScheduler.scheduleAutoBackup() }
+        }
+
+    @Test
+    fun `GIVEN a connected account WHEN auto backup is disabled THEN the preference must be persisted and the periodic work cancelled`() =
+        runBlockingUnitTest {
+            coEvery { backupPreferencesDatasource.isConnected() } returns true
+
+            val result = sut.setAutoBackupEnabled(enabled = false)
+
+            assertTrue(result.isSuccess)
+            verify(exactly = 1) { backupPreferencesDatasource.setAutoBackupEnabled(enabled = false) }
+            verify(exactly = 1) { autoBackupScheduler.cancelAutoBackup() }
+        }
+
+    @Test
+    fun `GIVEN no connected account WHEN auto backup is enabled THEN only the preference must be persisted`() =
+        runBlockingUnitTest {
+            coEvery { backupPreferencesDatasource.isConnected() } returns false
+
+            val result = sut.setAutoBackupEnabled(enabled = true)
+
+            assertTrue(result.isSuccess)
+            verify(exactly = 1) { backupPreferencesDatasource.setAutoBackupEnabled(enabled = true) }
+            verify(exactly = 0) { autoBackupScheduler.scheduleAutoBackup() }
         }
 
     private fun checklistWithTasks() = ChecklistWithTasks(

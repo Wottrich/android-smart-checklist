@@ -17,23 +17,29 @@ import wottrich.github.io.smartchecklist.backup.domain.CreateBackupUseCase
 import wottrich.github.io.smartchecklist.backup.domain.DisconnectGoogleDriveUseCase
 import wottrich.github.io.smartchecklist.backup.domain.GetBackupStatusUseCase
 import wottrich.github.io.smartchecklist.backup.domain.RestoreBackupUseCase
+import wottrich.github.io.smartchecklist.backup.domain.SetAutoBackupEnabledUseCase
 import wottrich.github.io.smartchecklist.backup.domain.usecase.ConnectGoogleDriveUseCaseImpl
 import wottrich.github.io.smartchecklist.backup.domain.usecase.CreateBackupUseCaseImpl
 import wottrich.github.io.smartchecklist.backup.domain.usecase.DisconnectGoogleDriveUseCaseImpl
 import wottrich.github.io.smartchecklist.backup.domain.usecase.GetBackupStatusUseCaseImpl
 import wottrich.github.io.smartchecklist.backup.domain.usecase.RestoreBackupUseCaseImpl
+import wottrich.github.io.smartchecklist.backup.domain.usecase.SetAutoBackupEnabledUseCaseImpl
 import wottrich.github.io.smartchecklist.backup.google.DriveBackupDatasource
 import wottrich.github.io.smartchecklist.backup.google.DriveBackupDatasourceImpl
 import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorizationImpl
 import wottrich.github.io.smartchecklist.backup.navigation.BackupContextNavigator
 import wottrich.github.io.smartchecklist.backup.presentation.viewmodel.BackupViewModel
+import wottrich.github.io.smartchecklist.backup.worker.AutoBackupRunner
+import wottrich.github.io.smartchecklist.backup.worker.AutoBackupScheduler
+import wottrich.github.io.smartchecklist.backup.worker.WorkManagerAutoBackupScheduler
 
 val backupModule = module {
     navigator()
     datasources()
     repository()
     useCases()
+    worker()
     viewModel {
         BackupViewModel(
             dispatchersProviders = get(),
@@ -42,6 +48,7 @@ val backupModule = module {
             disconnectGoogleDriveUseCase = get(),
             createBackupUseCase = get(),
             restoreBackupUseCase = get(),
+            setAutoBackupEnabledUseCase = get(),
             googleDriveAuthorization = get()
         )
     }
@@ -71,7 +78,8 @@ private fun Module.repository() {
             driveBackupDatasource = get(),
             googleDriveAuthorization = get(),
             backupPreferencesDatasource = get(),
-            backupFileSerializer = get()
+            backupFileSerializer = get(),
+            autoBackupScheduler = get()
         )
     }
 }
@@ -82,4 +90,11 @@ private fun Module.useCases() {
     factory<DisconnectGoogleDriveUseCase> { DisconnectGoogleDriveUseCaseImpl(get()) }
     factory<CreateBackupUseCase> { CreateBackupUseCaseImpl(get()) }
     factory<RestoreBackupUseCase> { RestoreBackupUseCaseImpl(get()) }
+    factory<SetAutoBackupEnabledUseCase> { SetAutoBackupEnabledUseCaseImpl(get()) }
+}
+
+private fun Module.worker() {
+    single<AutoBackupScheduler> { WorkManagerAutoBackupScheduler(context = androidContext()) }
+    // Resolved by BackupWorker from the Koin GlobalContext when WorkManager runs it.
+    factory { AutoBackupRunner(backupPreferencesDatasource = get(), createBackupUseCase = get()) }
 }

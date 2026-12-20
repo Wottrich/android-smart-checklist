@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.ContentAlpha
 import androidx.compose.material.Divider
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.ListItem
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
+import androidx.compose.material.Switch
+import androidx.compose.material.SwitchDefaults
 import androidx.compose.material.rememberScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,6 +143,9 @@ private fun BackupScreenContent(
                     onDisconnect = { showDisconnectConfirmation = true },
                     onBackupNow = { viewModel.sendAction(BackupUiActions.Action.BackupNowAction) },
                     onRestore = { showRestoreConfirmation = true },
+                    onSetAutoBackupEnabled = { isEnabled ->
+                        viewModel.sendAction(BackupUiActions.Action.SetAutoBackupEnabledAction(isEnabled))
+                    },
                 )
             }
         }
@@ -179,6 +185,7 @@ private fun BackupOverview(
     onDisconnect: () -> Unit,
     onBackupNow: () -> Unit,
     onRestore: () -> Unit,
+    onSetAutoBackupEnabled: (Boolean) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         AccountContent(
@@ -187,6 +194,14 @@ private fun BackupOverview(
             onDisconnect = onDisconnect
         )
         Divider(modifier = Modifier.fillMaxWidth())
+        // The toggle makes no sense without a connected account.
+        if (state.isConnected) {
+            AutoBackupContent(
+                state = state,
+                onSetAutoBackupEnabled = onSetAutoBackupEnabled
+            )
+            Divider(modifier = Modifier.fillMaxWidth())
+        }
         BackupNowContent(
             state = state,
             onBackupNow = onBackupNow
@@ -242,6 +257,35 @@ private fun AccountContent(
             }
         )
     }
+}
+
+@Composable
+private fun AutoBackupContent(
+    state: BackupUiState.Overview,
+    onSetAutoBackupEnabled: (Boolean) -> Unit,
+) {
+    ListItem(
+        text = {
+            Text(text = stringResource(id = R.string.backup_auto_backup))
+        },
+        secondaryText = {
+            Text(text = stringResource(id = R.string.backup_auto_backup_description))
+        },
+        trailing = {
+            Switch(
+                checked = state.isAutoBackupEnabled,
+                onCheckedChange = onSetAutoBackupEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = SmartChecklistTheme.colors.surface,
+                    checkedTrackColor = SmartChecklistTheme.colors.secondary,
+                    uncheckedThumbColor = SmartChecklistTheme.colors.surface,
+                    uncheckedTrackColor = SmartChecklistTheme.colors.secondaryVariant.copy(
+                        alpha = ContentAlpha.disabled
+                    ),
+                )
+            )
+        }
+    )
 }
 
 @Composable
@@ -325,12 +369,14 @@ private fun BackupScreenPreview() {
                 isConnected = true,
                 connectedAccountEmail = "user@gmail.com",
                 lastBackupDate = System.currentTimeMillis(),
-                isWorking = false
+                isWorking = false,
+                isAutoBackupEnabled = true
             ),
             onConnect = {},
             onDisconnect = {},
             onBackupNow = {},
             onRestore = {},
+            onSetAutoBackupEnabled = {},
         )
     }
 }

@@ -53,7 +53,7 @@ Reverse-engineered facts that drive this plan:
 | Backup format | Single JSON file `smart-checklist-backup.json` (versioned schema, see Step 2) |
 | Auth stack (modern) | Credential Manager (`androidx.credentials` + `googleid`) for account selection, then `AuthorizationClient` (`play-services-auth`) for the `drive.appdata` OAuth grant + access token |
 | Phase 1 (this plan) | **Manual**: connect account → "Backup now" → "Restore from backup" → show connected account + last-backup date |
-| Phase 2 (follow-up, out of scope here) | Auto-backup every 12/24h with WorkManager + a toggle in a future app-settings screen |
+| Phase 2 (follow-up) | Auto-backup every 24h with WorkManager (`:features:backup:impl` package `…backup.worker`). **Implemented** on `feature/auto-backup` (PR into `feature/drive-backup`): the toggle lives on the Backup screen (visible while connected) since no app-settings screen exists yet; the preference persists across disconnects and scheduling is driven by the repository (connect/disconnect/toggle) |
 | Restore strategy | **Full replace** inside one Room transaction, guarded by a confirmation dialog (deterministic; avoids merge complexity). Merge-by-uuid can come later |
 | Guardrails | `INTERNET` permission is added **only** for this feature (explicit owner decision via issue #94). Everything else stays: no analytics, no Firebase, `allowBackup=false` unchanged |
 
@@ -403,7 +403,7 @@ All under `BaseUnitTest`, MockK, backtick GIVEN/WHEN/THEN, `sut` naming, `corout
 
 ## 8. Out of scope (future phases — do not implement in this plan)
 
-- **Auto-backup every 12/24h** (WorkManager + periodic constraint; the actual goal of Ivy's issue #2709) — Phase 2, reuses `CreateBackupUseCase` from a `CoroutineWorker`.
+- **Auto-backup every 12/24h** (WorkManager + periodic constraint; the actual goal of Ivy's issue #2709) — Phase 2, **done**: `BackupWorker` (a `CoroutineWorker`) reuses `CreateBackupUseCase` via `AutoBackupRunner`; `WorkManagerAutoBackupScheduler` enqueues it daily (network-constrained) and the repository syncs the schedule.
 - **Merge-restore / selective restore / multiple backup generations** (e.g. `backup-YYYY-MM-DD.json` history).
 - **Local file export/import** (share backup JSON out of the device) — cheap follow-up reusing `ShareIntentTextNavigator` patterns.
 - **Cross-app import** (Ivy Wallet JSON etc.).

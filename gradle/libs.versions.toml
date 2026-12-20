@@ -15,6 +15,8 @@ loggingInterceptor = "4.9.0"
 room = "2.7.1"
 androidMaterial = "1.5.0"
 androidActivityKtx = "1.13.0"
+# WorkManager 2.12+ requires minSdk 24 — the app is minSdk 23, so stay on 2.10.x
+work = "2.10.5"
 mockK = "1.12.2"
 coreTesting = "2.1.0"
 junit = "4.13.2"
@@ -32,6 +34,8 @@ android-app-compat = { group="androidx.appcompat", name="appcompat", version.ref
 android-material = { group="com.google.android.material", name="material", version.ref="androidMaterial" }
 android-activity-ktx = { group="androidx.activity",  name="activity-ktx", version.ref="androidActivityKtx"}
 android-activity-compose = { group="androidx.activity", name="activity-compose", version.ref="androidActivityKtx" }
+# WorkManager — auto-backup scheduling (Drive backup issue #94, Phase 2)
+android-work-runtime-ktx = { group="androidx.work", name="work-runtime-ktx", version.ref="work" }
 # Compose
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 compose-ui-tooling = { group="androidx.compose.ui", name="ui-tooling" }
