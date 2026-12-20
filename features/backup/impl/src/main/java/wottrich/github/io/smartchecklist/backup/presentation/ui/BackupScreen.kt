@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
 import org.koin.androidx.compose.getViewModel
 import wottrich.github.io.smartchecklist.backup.R
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiActions
@@ -72,13 +74,22 @@ private fun BackupScreenContent(
         if (result.resultCode == Activity.RESULT_OK) {
             viewModel.sendAction(BackupUiActions.Action.ConsentCompletedAction(result.data))
         } else {
-            // GMS reports failures inside the consent flow (client/SHA-1 mismatch,
-            // unregistered test user…) as RESULT_CANCELED carrying error extras.
-            result.data?.extras?.let { extras ->
-                val extrasDescription = extras.keySet().joinToString(", ") { key ->
-                    "$key=${extras.get(key)}"
+            if (result.data != null) {
+                try {
+                    Identity.getAuthorizationClient(context)
+                        .getAuthorizationResultFromIntent(result.data)
+                    android.util.Log.w("BackupConsent", "Consent canceled with a decodable result")
+                } catch (apiException: ApiException) {
+                    android.util.Log.w(
+                        "BackupConsent",
+                        "Consent failed with status ${apiException.statusCode}",
+                        apiException
+                    )
+                } catch (exception: Exception) {
+                    android.util.Log.w("BackupConsent", "Consent failed", exception)
                 }
-                android.util.Log.w("BackupConsent", "Consent canceled with extras: $extrasDescription")
+            } else {
+                android.util.Log.w("BackupConsent", "Consent canceled without result data")
             }
             viewModel.sendAction(BackupUiActions.Action.ConsentCanceledAction)
         }

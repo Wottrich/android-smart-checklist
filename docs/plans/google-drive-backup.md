@@ -98,7 +98,7 @@ Nothing in code works without this. One-time Google Cloud setup:
 2. Enable **Google Drive API** (APIs & Services → Library).
 3. Configure the **OAuth consent screen** (External; scopes `drive.appdata`; while in *Testing* mode only added test accounts can sign in — publishing is optional for personal use).
 4. Create **OAuth 2.0 Client ID → Android**, one per build variant, with:
-   - package name `wottrich.github.io.smartchecklist` (release) and `wottrich.github.io.smartchecklist.debug` (debug — check the actual `applicationIdSuffix` in `:app` build file),
+   - package name `wottrich.github.io.androidsmartchecklist` (release) and `wottrich.github.io.androidsmartchecklist.debug` (debug — `applicationId` from `:app`'s build file plus the `.debug` suffix set in the app convention plugin),
    - the **SHA-1** of the release keystore (manual releases — get it with `keytool -list -v -keystore <release.keystore>`) and of `~/.android/debug.keystore` (password `android`).
    - No client secret/API key is needed for Android clients.
 5. Note the **Web client ID** (Server OAuth Client ID) if using Credential Manager `GetGoogleIdOption` — a Web-type client ID is required by Credential Manager even for Android-only apps. Create a second OAuth client of type *Web application* if one doesn't exist.
@@ -106,6 +106,8 @@ Nothing in code works without this. One-time Google Cloud setup:
 Store IDs safely; only the Web client ID goes into code (it is public by design).
 
 **Acceptance**: Drive API enabled; Android clients created for debug + release SHA-1; Web client ID available.
+
+**Troubleshooting consent failures**: an Android OAuth client that doesn't match the installed build (wrong package name or SHA-1 for that variant) fails **after** the user picks an account — the consent screen opens, then returns `RESULT_CANCELED` carrying a marshalled `Status` extra. The same symptom appears when the picked account is not a test user while the consent screen is in *Testing* mode. The canceled branch of `BackupScreen`'s `consentLauncher` decodes the result intent through `getAuthorizationResultFromIntent` and logs the real `ApiException` status (`10` = `DEVELOPER_ERROR`, `13` = canceled) — dumping `result.data.extras` directly only prints the `Status` byte array's identity hash (`status=[B@…`), which carries no information. The fix is always Google Cloud Console configuration (a matching client per variant, or adding the account as a test user), never code.
 
 ---
 
