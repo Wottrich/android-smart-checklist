@@ -21,9 +21,8 @@ junit = "4.13.2"
 junitExt = "1.1.3-beta01"
 espressoCore = "3.4.0-beta01"
 playServicesAuth = "21.6.0"
-googleApiClientAndroid = "2.8.0"
-googleApiServicesDrive = "v3-rev20260916-2.0.0"
 kotlinxSerializationJson = "1.7.3"
+ktor = "3.6.3"
 [libraries]
 # Android
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "gradle" }
@@ -47,8 +46,13 @@ coroutines-play-services = { group="org.jetbrains.kotlinx", name="kotlinx-corout
 gson = { group="com.squareup.retrofit2", name="converter-gson", version.ref="retrofit" }
 # Google Drive backup (issue #94) — the only allowed network feature
 play-services-auth = { group="com.google.android.gms", name="play-services-auth", version.ref="playServicesAuth" }
-google-api-client-android = { group="com.google.api-client", name="google-api-client-android", version.ref="googleApiClientAndroid" }
-google-api-services-drive = { group="com.google.apis", name="google-api-services-drive", version.ref="googleApiServicesDrive" }
+# Ktor — Drive REST client for the backup feature (replaces the Google API Java client)
+ktor-client-core = { group="io.ktor", name="ktor-client-core", version.ref="ktor" }
+ktor-client-android = { group="io.ktor", name="ktor-client-android", version.ref="ktor" }
+ktor-client-content-negotiation = { group="io.ktor", name="ktor-client-content-negotiation", version.ref="ktor" }
+ktor-serialization-kotlinx-json = { group="io.ktor", name="ktor-serialization-kotlinx-json", version.ref="ktor" }
+ktor-client-logging = { group="io.ktor", name="ktor-client-logging", version.ref="ktor" }
+ktor-client-mock = { group="io.ktor", name="ktor-client-mock", version.ref="ktor" }
 kotlinx-serialization-json = { group="org.jetbrains.kotlinx", name="kotlinx-serialization-json", version.ref="kotlinxSerializationJson" }
 # Koin
 koin-core = { group="io.insert-koin", name="koin-core", version.ref="koin" }
@@ -92,3 +96,4 @@ compose-navigation-default = [ "compose-navigation"]
 koin-default = [ "koin-core", "koin-android", "koin-android-compose" ]
 room-default = [ "room-runtime", "room-ktx" ]
 test-default = [ "mockk", "core-testing", "junit", "koin-test", "coroutines-test" ]
+ktor-default = [ "ktor-client-core", "ktor-client-android", "ktor-client-content-negotiation", "ktor-serialization-kotlinx-json", "ktor-client-logging" ]

@@ -15,7 +15,11 @@ interface BackupUiActions {
         /** Carries the `onActivityResult` data of the consent screen (null = canceled). */
         data class ConsentCompletedAction(val consentResultIntent: Intent?) : Action()
 
-        /** The consent screen was closed without completing (user back, or GMS error). */
-        data object ConsentCanceledAction : Action()
+        /**
+         * The consent screen was closed without completing (user back, or a
+         * provider-side error). The result intent travels along so the provider
+         * can diagnose the cancel (logging only).
+         */
+        data class ConsentCanceledAction(val consentResultIntent: Intent?) : Action()
     }
 }

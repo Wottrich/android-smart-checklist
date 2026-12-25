@@ -9,6 +9,9 @@ android {
 
 dependencies {
     api(project(path = ":features:backup:public"))
+    // Google Drive consent seam (issue #94) — the provider's Android-typed
+    // contract module; the feature never depends on the provider's impl.
+    implementation(project(path = ":features:backup:drive:contracts"))
     implementation(libs.kotlin.stdlib.jdk8)
     implementation(libs.bundles.koin.default)
     implementation(libs.bundles.compose.default)
@@ -20,18 +23,8 @@ dependencies {
     implementation(project(path = ":infrastructure:components:kotlin"))
     implementation(project(path = ":baseui"))
 
-    // Google Drive backup (issue #94) — the only networked feature of the app.
+    // Backup file JSON encoding (the versioned schema lives in :features:backup:public).
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.coroutines.play.services)
-    implementation(libs.play.services.auth) {
-        exclude(group = "com.google.guava", module = "listenablefuture")
-    }
-    implementation(libs.google.api.client.android) {
-        exclude(group = "com.google.guava", module = "listenablefuture")
-    }
-    implementation(libs.google.api.services.drive) {
-        exclude(group = "com.google.guava", module = "listenablefuture")
-    }
 
     testImplementation(project(path = ":test-tools"))
     testImplementation(libs.bundles.test.default)

@@ -86,6 +86,8 @@ BackupUiActions ──► BackupViewModel (BaseViewModel, StateFlow<BackupUiStat
 - `:features:backup:public` — convention plugin `feature.public` (pure Kotlin). Contracts + `@Serializable` backup models.
 - `:features:backup:impl` — convention plugin `feature.impl` + `compose`. Drive client, Room integration, ViewModel, screen, navigator, Koin module.
 
+> **Superseded (2026-12, second pass)**: the Drive code now lives in its own provider modules — `:features:backup:drive:public` (pure contracts) + `:features:backup:drive:contracts` (the Android-typed consent seam, `GoogleDriveAuthorization`) + `:features:backup:drive:impl` (Ktor client + auth) — implementing the provider-neutral `BackupProvider` seam declared in `:features:backup:public`. Only `public`/`contracts` modules are ever consumed; impl never depends on impl. The lines below record the original single-module layout.
+
 The Drive API client stays **internal to `:features:backup:impl`** (package `...backup.google`); the public module only sees pure-Kotlin interfaces so consumers keep following the "depend on public only" rule.
 
 ---
@@ -116,6 +118,8 @@ Store IDs safely; only the Web client ID goes into code (it is public by design)
 > Convention for every step: run `./gradlew test` at the end; all strings in `values/` **and** `values-pt-rBR/`; colors via `SmartChecklistTheme.colors`; inject `DispatchersProviders`; tests extend `BaseUnitTest` with MockK and backtick GIVEN/WHEN/THEN names.
 
 ### Step 1 — Version catalog + settings.gradle wiring
+
+> **Superseded (2026-12):** the Drive HTTP stack was refactored from the Google API Java client (`google-api-client-android` + `google-api-services-drive`) to **Ktor** (`ktor-default` bundle; HTTP isolated in the backup `api/` layer). The wires below record the original plan; the live dependency list is in [`gradle/libs.versions.toml`](../../gradle/libs.versions.toml) and [`docs/libraries.md`](../libraries.md). `play-services-auth` (consent) is unchanged.
 
 Files:
 
@@ -397,7 +401,7 @@ All under `BaseUnitTest`, MockK, backtick GIVEN/WHEN/THEN, `sut` naming, `corout
 | Backup file forward-compat | `schemaVersion` gate in the deserializer; corrupt/unknown → typed error, restore refused |
 | Restore destroys current data | Confirmation dialog + replace in a single transaction |
 | First SharedPreferences in the app | Contained in `BackupPreferencesDatasource` (interface + fake in tests); no secrets stored |
-| `listenablefuture` classpath clash from Google API client | `exclude(group = "com.google.guava", module = "listenablefuture")` on both Google artifacts (Ivy does the same) |
+| `listenablefuture` classpath clash from Google API client | Resolved: the Google API client was replaced by Ktor in the 2026-12 datasource refactor; the `exclude(...)` remains on `play-services-auth` only |
 
 ---
 

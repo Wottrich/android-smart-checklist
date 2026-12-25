@@ -11,7 +11,7 @@ import wottrich.github.io.smartchecklist.backup.domain.CreateBackupUseCase
 import wottrich.github.io.smartchecklist.backup.domain.DisconnectGoogleDriveUseCase
 import wottrich.github.io.smartchecklist.backup.domain.GetBackupStatusUseCase
 import wottrich.github.io.smartchecklist.backup.domain.RestoreBackupUseCase
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
+import wottrich.github.io.smartchecklist.backup.drive.google.GoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiActions
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiEffects
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiState
@@ -22,7 +22,7 @@ import wottrich.github.io.smartchecklist.kotlin.SingleShotEventBus
 
 /**
  * Consent seam: the public `BackupRepository` contract cannot carry Android types,
- * so on `BackupError.NeedsConsent` the ViewModel asks the impl-level
+ * so on `BackupError.NeedsConsent` the ViewModel asks the Drive provider module's
  * [GoogleDriveAuthorization] directly for the resolvable consent intent and emits
  * [BackupUiEffects.RequestConsent]. When the consent screen returns, the result
  * data is consumed through [GoogleDriveAuthorization.completeConsent] and the
@@ -62,7 +62,7 @@ class BackupViewModel(
             BackupUiActions.Action.BackupNowAction -> onBackupNowAction()
             BackupUiActions.Action.RestoreAction -> onRestoreAction()
             is BackupUiActions.Action.ConsentCompletedAction -> onConsentCompletedAction(action)
-            BackupUiActions.Action.ConsentCanceledAction -> onConsentCanceledAction()
+            is BackupUiActions.Action.ConsentCanceledAction -> onConsentCanceledAction(action)
         }
     }
 
@@ -116,10 +116,15 @@ class BackupViewModel(
         }
     }
 
-    /** Consent screen closed without granting (user choice or a GMS-side error). */
-    private fun onConsentCanceledAction() {
+    /**
+     * Consent screen closed without granting (user choice or a provider-side
+     * error). The provider logs the real cancel cause — the ViewModel only
+     * reports that the connect did not happen.
+     */
+    private fun onConsentCanceledAction(action: BackupUiActions.Action.ConsentCanceledAction) {
         setWorking(false)
         launchIO {
+            googleDriveAuthorization.diagnoseCanceledConsent(action.consentResultIntent)
             _uiEffects.emit(BackupUiEffects.ShowSnackbar(R.string.backup_connect_canceled))
         }
     }

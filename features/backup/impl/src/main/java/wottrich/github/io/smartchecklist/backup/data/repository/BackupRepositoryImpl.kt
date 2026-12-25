@@ -8,30 +8,27 @@ import wottrich.github.io.smartchecklist.backup.data.mapper.toChecklistsWithTask
 import wottrich.github.io.smartchecklist.backup.data.serializer.BackupFileSerializer
 import wottrich.github.io.smartchecklist.backup.data.serializer.BackupFileSerializerException
 import wottrich.github.io.smartchecklist.backup.domain.BackupError
-import wottrich.github.io.smartchecklist.backup.google.DriveBackupDatasource
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveBackupConfig
+import wottrich.github.io.smartchecklist.backup.domain.BackupProvider
+import wottrich.github.io.smartchecklist.backup.domain.BackupProviderOutcome
 import wottrich.github.io.smartchecklist.coroutines.UseCase
 import wottrich.github.io.smartchecklist.coroutines.base.Result
 import wottrich.github.io.smartchecklist.coroutines.dispatcher.DispatchersProviders
 import wottrich.github.io.smartchecklist.datasource.data.datasource.ChecklistDatasource
 
 /**
- * Orchestrates the Google Drive backup: authorization -> Room fetch (or restore)
- * -> serialize/deserialize -> Drive `appDataFolder` write/read.
+ * Orchestrates the backup feature against a provider-neutral [BackupProvider]:
+ * provider connect/disconnect, Room fetch (or restore), serialize/deserialize
+ * and connection-state persistence. Which destination serves the provider
+ * (Google Drive today) is a Koin registration — this class never knows.
  *
  * Consent seam: `BackupError.NeedsConsent` carries no Android type on purpose —
- * the ViewModel resolves the interactive consent through the impl-level
- * [GoogleDriveAuthorization] and relaunches the action once consent is granted.
- *
- * Authorization runs before every Drive operation: tokens expire (~1h) and are
- * never persisted (this app has no secret storage by design).
+ * the ViewModel resolves the interactive consent through the provider module's
+ * own authorization seam and relaunches the action once consent is granted.
  */
 internal class BackupRepositoryImpl(
     private val dispatchersProviders: DispatchersProviders,
     private val checklistDatasource: ChecklistDatasource,
-    private val driveBackupDatasource: DriveBackupDatasource,
-    private val googleDriveAuthorization: GoogleDriveAuthorization,
+    private val backupProvider: BackupProvider,
     private val backupPreferencesDatasource: BackupPreferencesDatasource,
     private val backupFileSerializer: BackupFileSerializer,
 ) : BackupRepository {
@@ -43,26 +40,32 @@ internal class BackupRepositoryImpl(
     )
 
     override suspend fun connect(): Result<BackupStatusModel> {
-        val tokenResult = accessTokenOrFailure()
-        val granted = tokenResult.getOrNull()
-            ?: return Result.failure(checkNotNull(tokenResult.exceptionOrNull()))
+        return when (val outcome = backupProvider.connect()) {
+            is BackupProviderOutcome.Completed -> {
+                // The account name is best-effort: the grant itself — not the
+                // name — is what "connected" means.
+                val status = withContext(dispatchersProviders.io) {
+                    backupPreferencesDatasource.setConnectionState(
+                        connected = true,
+                        connectedAccountEmail = outcome.value,
+                        lastBackupDate = backupPreferencesDatasource.getLastBackupDate()
+                    )
+                    getBackupStatus()
+                }
+                Result.success(status)
+            }
 
-        // The email is best-effort: the authorization result does not always carry
-        // the account, but the consent itself is what "connected" means.
-        val status = withContext(dispatchersProviders.io) {
-            backupPreferencesDatasource.setConnectionState(
-                connected = true,
-                connectedAccountEmail = granted.accountEmail,
-                lastBackupDate = backupPreferencesDatasource.getLastBackupDate()
-            )
-            getBackupStatus()
+            BackupProviderOutcome.NeedsUserConsent ->
+                Result.failure(BackupError.NeedsConsent())
+
+            is BackupProviderOutcome.Failed ->
+                Result.failure(BackupError.ProviderIoError(outcome.exception))
         }
-        return Result.success(status)
     }
 
     override suspend fun disconnect(): Result<UseCase.Empty> {
         return withContext(dispatchersProviders.io) {
-            googleDriveAuthorization.revokeAccess()
+            backupProvider.disconnect()
             backupPreferencesDatasource.setConnectionState(
                 connected = false,
                 connectedAccountEmail = null,
@@ -73,10 +76,6 @@ internal class BackupRepositoryImpl(
     }
 
     override suspend fun createBackup(): Result<UseCase.Empty> {
-        val tokenResult = accessTokenOrFailure()
-        val granted = tokenResult.getOrNull()
-            ?: return Result.failure(checkNotNull(tokenResult.exceptionOrNull()))
-
         return withContext(dispatchersProviders.io) {
             val now = System.currentTimeMillis()
             val backupFile = BackupFileModel(
@@ -86,39 +85,34 @@ internal class BackupRepositoryImpl(
             val content = try {
                 backupFileSerializer.serialize(backupFile).toByteArray(Charsets.UTF_8)
             } catch (exception: Exception) {
-                return@withContext Result.failure(BackupError.DriveIoError(exception))
+                return@withContext Result.failure(BackupError.ProviderIoError(exception))
             }
-            val writeResult = driveBackupDatasource.write(
-                accessToken = granted.accessToken,
-                fileName = GoogleDriveBackupConfig.BACKUP_FILE_NAME,
-                content = content
-            )
-            if (writeResult.isFailure) {
-                return@withContext Result.failure(
-                    toDriveError(checkNotNull(writeResult.exceptionOrNull()))
-                )
+            when (val outcome = backupProvider.write(content)) {
+                is BackupProviderOutcome.Completed -> {
+                    backupPreferencesDatasource.setLastBackupDate(now)
+                    Result.success(UseCase.Empty())
+                }
+
+                BackupProviderOutcome.NeedsUserConsent ->
+                    Result.failure(BackupError.NeedsConsent())
+
+                is BackupProviderOutcome.Failed ->
+                    Result.failure(BackupError.ProviderIoError(outcome.exception))
             }
-            backupPreferencesDatasource.setLastBackupDate(now)
-            Result.success(UseCase.Empty())
         }
     }
 
     override suspend fun restoreBackup(): Result<UseCase.Empty> {
-        val tokenResult = accessTokenOrFailure()
-        val granted = tokenResult.getOrNull()
-            ?: return Result.failure(checkNotNull(tokenResult.exceptionOrNull()))
-
         return withContext(dispatchersProviders.io) {
-            val contentResult = driveBackupDatasource.read(
-                accessToken = granted.accessToken,
-                fileName = GoogleDriveBackupConfig.BACKUP_FILE_NAME
-            )
-            if (contentResult.isFailure) {
-                return@withContext Result.failure(
-                    toDriveError(checkNotNull(contentResult.exceptionOrNull()))
-                )
+            val content: ByteArray? = when (val outcome = backupProvider.read()) {
+                is BackupProviderOutcome.Completed -> outcome.value
+
+                BackupProviderOutcome.NeedsUserConsent ->
+                    return@withContext Result.failure(BackupError.NeedsConsent())
+
+                is BackupProviderOutcome.Failed ->
+                    return@withContext Result.failure(BackupError.ProviderIoError(outcome.exception))
             }
-            val content: ByteArray? = contentResult.getOrNull()
             if (content == null) {
                 return@withContext Result.failure(BackupError.NoBackupFound())
             }
@@ -128,32 +122,11 @@ internal class BackupRepositoryImpl(
             } catch (expected: BackupFileSerializerException) {
                 return@withContext Result.failure(BackupError.CorruptedBackupFile())
             } catch (exception: Exception) {
-                return@withContext Result.failure(BackupError.DriveIoError(exception))
+                return@withContext Result.failure(BackupError.ProviderIoError(exception))
             }
 
             checklistDatasource.replaceAllChecklists(backupFile.toChecklistsWithTasks())
             Result.success(UseCase.Empty())
         }
-    }
-
-    /**
-     * Silent-first authorization shared by every Drive operation. `Ok` carries the
-     * whole [GoogleDriveAuthorization.AuthorizationOutcome.Granted] (token + best
-     * effort email); `Err` carries the user-presentable [BackupError].
-     */
-    private suspend fun accessTokenOrFailure(): Result<GoogleDriveAuthorization.AuthorizationOutcome.Granted> {
-        return when (val outcome = googleDriveAuthorization.authorize()) {
-            is GoogleDriveAuthorization.AuthorizationOutcome.Granted -> Result.success(outcome)
-            is GoogleDriveAuthorization.AuthorizationOutcome.NeedsConsent ->
-                Result.failure(BackupError.NeedsConsent())
-
-            is GoogleDriveAuthorization.AuthorizationOutcome.Failed ->
-                Result.failure(BackupError.DriveIoError(outcome.exception))
-        }
-    }
-
-    private fun toDriveError(exception: Throwable): Exception = when (exception) {
-        is BackupError -> exception
-        else -> BackupError.DriveIoError(exception as? Exception ?: Exception(exception))
     }
 }

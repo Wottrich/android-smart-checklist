@@ -1,15 +1,23 @@
-package wottrich.github.io.smartchecklist.backup.google
+package wottrich.github.io.smartchecklist.backup.drive.google
 
 import android.app.PendingIntent
 import android.content.Intent
 
 /**
- * Authorization seam of the backup feature — the only class allowed to talk to
- * `AuthorizationClient` (`play-services-auth`) for the `drive.appdata` scope grant.
+ * Authorization seam of the Google Drive provider — the only class allowed to
+ * talk to `AuthorizationClient` (`play-services-auth`) for the `drive.appdata`
+ * scope grant.
  *
- * Kept internal to `:features:backup:impl` on purpose: the public backup module is
- * pure Kotlin, so consent resolution travels through the ViewModel effects
- * (`BackupUiEffects.RequestConsent`) instead of the public repository contract.
+ * Android-typed by nature (`PendingIntent`/`Intent`), so it lives in the
+ * provider's contracts module (`:features:backup:drive:contracts`) — the same
+ * pattern the repo uses for `SmartChecklistNavigation` in
+ * `:infrastructure:components:android`. A pure Kotlin `public` module cannot
+ * carry SDK types; the Drive contracts that stay pure (datasource, config)
+ * live in `:features:backup:drive:public`.
+ *
+ * The backup feature consumes this only for the interactive consent resolution
+ * (`BackupUiEffects.RequestConsent`); everything else goes through the neutral
+ * `BackupProvider` contract.
  *
  * Flow: [authorize] silent-first. On [AuthorizationOutcome.NeedsConsent] the UI
  * launches the pending intent; when it returns OK, the result `data` intent MUST
@@ -39,6 +47,14 @@ interface GoogleDriveAuthorization {
 
     /** Revokes the `drive.appdata` grant (used on disconnect). */
     suspend fun revokeAccess()
+
+    /**
+     * Diagnostic of a canceled consent flow (logging only — the cancel path
+     * never yields a token). Decoding the result intent surfaces the real GMS
+     * `ApiException` status (e.g. `10` = `DEVELOPER_ERROR` from a wrong
+     * SHA-1/package pair), which dumping `result.data.extras` cannot show.
+     */
+    suspend fun diagnoseCanceledConsent(consentResultIntent: Intent?)
 
     sealed class AuthorizationOutcome {
         data class Granted(val accessToken: String, val accountEmail: String?) : AuthorizationOutcome()

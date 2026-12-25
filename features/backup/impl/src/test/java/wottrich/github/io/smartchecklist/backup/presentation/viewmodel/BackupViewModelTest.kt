@@ -15,8 +15,8 @@ import wottrich.github.io.smartchecklist.backup.domain.CreateBackupUseCase
 import wottrich.github.io.smartchecklist.backup.domain.DisconnectGoogleDriveUseCase
 import wottrich.github.io.smartchecklist.backup.domain.GetBackupStatusUseCase
 import wottrich.github.io.smartchecklist.backup.domain.RestoreBackupUseCase
-import wottrich.github.io.smartchecklist.backup.google.FakeGoogleDriveAuthorization
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
+import wottrich.github.io.smartchecklist.backup.drive.google.FakeGoogleDriveAuthorization
+import wottrich.github.io.smartchecklist.backup.drive.google.GoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiActions
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiEffects
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiState
@@ -147,7 +147,7 @@ class BackupViewModelTest : BaseUnitTest() {
     fun `GIVEN connect fails WHEN ConnectAction is sent THEN a snackbar error effect must be emitted`() =
         runBlockingUnitTest {
             stubStatus(email = null)
-            coEvery { connectGoogleDriveUseCase() } returns failureWith(BackupError.DriveIoError(java.io.IOException()))
+            coEvery { connectGoogleDriveUseCase() } returns failureWith(BackupError.ProviderIoError(java.io.IOException()))
             buildSut()
 
             sut.sendAction(BackupUiActions.Action.ConnectAction)

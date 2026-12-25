@@ -17,9 +17,9 @@ All dependency coordinates and versions live in [`gradle/libs.versions.toml`](..
 | `android-material` | Material Components (XML theme base for `AppTheme`) | `:baseui` |
 | `android-activity-ktx` | Activity helpers (`setContent`) | UI modules |
 | `kotlin-stdlib`, `kotlin-stdlib-jdk8` | Kotlin standard library | All modules |
-| `kotlinx-serialization-json` (+ `kotlin-serialization` plugin) | Backup file JSON encoding (`BackupFileModel` schema, versioned) | `:features:backup:public`, `:features:backup:impl` |
-| `play-services-auth` | `AuthorizationClient`: `drive.appdata` OAuth grant + access token for the backup feature (account selection happens inside its consent flow — no Credential Manager needed) | `:features:backup:impl` |
-| `google-api-client-android`, `google-api-services-drive` | Google Drive REST client — writes/reads the hidden `appDataFolder` backup file (both artifacts exclude `guava:listenablefuture` to avoid the classpath clash) | `:features:backup:impl` |
+| `kotlinx-serialization-json` (+ `kotlin-serialization` plugin) | Backup file JSON encoding (`BackupFileModel` schema, versioned) and the Drive API wire models (provider `api/` layer) | `:features:backup:public`, `:features:backup:impl`, `:features:backup:drive:impl` |
+| `play-services-auth` | `AuthorizationClient`: `drive.appdata` OAuth grant + access token for the backup provider (account selection happens inside its consent flow — no Credential Manager needed) | `:features:backup:drive:impl` |
+| `ktor-default` bundle (`ktor-client-core`, `ktor-client-android`, `ktor-client-content-negotiation`, `ktor-serialization-kotlinx-json`, `ktor-client-logging`) | Google Drive REST client — writes/reads the hidden `appDataFolder` backup file; the provider's `api/` endpoint layer is the only code touching HTTP | `:features:backup:drive:impl` |
 
 ## Toolchain / build-time
 
@@ -43,12 +43,13 @@ Collected in the `test-default` bundle plus extras:
 | `core-testing` | `InstantTaskExecutorRule` |
 | `koin-test` | Koin verification in tests (`KoinTestRule`) |
 | `kotlin-test` | Assertion library used inside test bodies |
+| `ktor-client-mock` | `MockEngine` — pins the Drive REST wire format in `DriveBackupEndpointImplTest` |
 
 ## Declared but unused
 
 These catalog entries exist but no module consumes them (candidates for removal — tracked in [Tooling → Known debt](tooling.md#known-technical-debt)):
 
-- `retrofit`, `retrofit-logging-interceptor`, `gson` — these are leftovers from an abandoned backend experiment. The Google Drive backup (issue #94) is the app's only network feature, and it deliberately uses the Google API client + kotlinx-serialization, not Retrofit/Gson. Do not wire these.
+- `retrofit`, `retrofit-logging-interceptor`, `gson` — these are leftovers from an abandoned backend experiment. The Google Drive backup (issue #94) is the app's only network feature, and it deliberately uses Ktor + kotlinx-serialization, not Retrofit/Gson. Do not wire these.
 - `junit-ext`, `espresso-core` — there are **no instrumented tests** in the repository.
 
 ## Bundles
@@ -60,3 +61,4 @@ These catalog entries exist but no module consumes them (candidates for removal 
 | `koin-default` | `koin-core`, `koin-android`, `koin-android-compose` |
 | `room-default` | `room-runtime`, `room-ktx` |
 | `test-default` | `mockk`, `core-testing`, `junit`, `koin-test`, `coroutines-test` |
+| `ktor-default` | `ktor-client-core`, `ktor-client-android`, `ktor-client-content-negotiation`, `ktor-serialization-kotlinx-json`, `ktor-client-logging` |

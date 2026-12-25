@@ -30,8 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import com.google.android.gms.auth.api.identity.Identity
-import com.google.android.gms.common.api.ApiException
 import org.koin.androidx.compose.getViewModel
 import wottrich.github.io.smartchecklist.backup.R
 import wottrich.github.io.smartchecklist.backup.presentation.state.BackupUiActions
@@ -64,34 +62,17 @@ private fun BackupScreenContent(
     val scaffoldState = rememberScaffoldState()
     val context = LocalContext.current
 
-    // Consent resolution: launching the resolvable pending intent from
-    // `AuthorizationClient`. The result data intent must be consumed by the
-    // ViewModel (`getAuthorizationResultFromIntent`) — that is where the access
-    // token comes from.
+    // Consent resolution: launching the resolvable pending intent emitted by the
+    // ViewModel. The result data intent must be consumed by the ViewModel (which
+    // delegates to the Drive provider's authorization seam) — that is where the
+    // access token comes from; a canceled result is diagnosed provider-side too.
     val consentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             viewModel.sendAction(BackupUiActions.Action.ConsentCompletedAction(result.data))
         } else {
-            if (result.data != null) {
-                try {
-                    Identity.getAuthorizationClient(context)
-                        .getAuthorizationResultFromIntent(result.data)
-                    android.util.Log.w("BackupConsent", "Consent canceled with a decodable result")
-                } catch (apiException: ApiException) {
-                    android.util.Log.w(
-                        "BackupConsent",
-                        "Consent failed with status ${apiException.statusCode}",
-                        apiException
-                    )
-                } catch (exception: Exception) {
-                    android.util.Log.w("BackupConsent", "Consent failed", exception)
-                }
-            } else {
-                android.util.Log.w("BackupConsent", "Consent canceled without result data")
-            }
-            viewModel.sendAction(BackupUiActions.Action.ConsentCanceledAction)
+            viewModel.sendAction(BackupUiActions.Action.ConsentCanceledAction(result.data))
         }
     }
 

@@ -6,6 +6,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.serialization.SerializationException
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -17,16 +18,14 @@ import wottrich.github.io.smartchecklist.backup.data.mapper.toChecklistsWithTask
 import wottrich.github.io.smartchecklist.backup.data.serializer.BackupFileSerializer
 import wottrich.github.io.smartchecklist.backup.data.serializer.BackupFileSerializerException
 import wottrich.github.io.smartchecklist.backup.domain.BackupError
-import wottrich.github.io.smartchecklist.backup.google.DriveBackupDatasource
-import wottrich.github.io.smartchecklist.backup.google.FakeGoogleDriveAuthorization
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveBackupConfig
-import wottrich.github.io.smartchecklist.coroutines.base.Result
+import wottrich.github.io.smartchecklist.backup.domain.BackupProviderOutcome
+import wottrich.github.io.smartchecklist.backup.domain.FakeBackupProvider
 import wottrich.github.io.smartchecklist.coroutines.dispatcher.DispatchersProviders
 import wottrich.github.io.smartchecklist.datasource.data.datasource.ChecklistDatasource
 import wottrich.github.io.smartchecklist.datasource.data.model.Checklist
 import wottrich.github.io.smartchecklist.datasource.data.model.ChecklistWithTasks
 import wottrich.github.io.smartchecklist.testtools.BaseUnitTest
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BackupRepositoryImplTest : BaseUnitTest() {
@@ -34,22 +33,19 @@ class BackupRepositoryImplTest : BaseUnitTest() {
     private lateinit var sut: BackupRepositoryImpl
 
     private val checklistDatasource: ChecklistDatasource = mockk()
-    private val driveBackupDatasource: DriveBackupDatasource = mockk()
+    private val backupProvider = FakeBackupProvider()
     private val backupPreferencesDatasource: BackupPreferencesDatasource = mockk(relaxed = true)
     private val backupFileSerializer: BackupFileSerializer = mockk()
 
-    private val grantedOutcome =
-        GoogleDriveAuthorization.AuthorizationOutcome.Granted(accessToken = "token", accountEmail = "user@gmail.com")
-    private val googleDriveAuthorization = FakeGoogleDriveAuthorization(grantedOutcome)
-
     @Before
     fun sutUp() {
-        googleDriveAuthorization.outcome = grantedOutcome
+        backupProvider.connectOutcome = BackupProviderOutcome.Completed(null)
+        backupProvider.writeOutcome = BackupProviderOutcome.Completed(Unit)
+        backupProvider.readOutcome = BackupProviderOutcome.Completed(null)
         sut = BackupRepositoryImpl(
             dispatchersProviders = coroutinesTestRule.dispatchers,
             checklistDatasource = checklistDatasource,
-            driveBackupDatasource = driveBackupDatasource,
-            googleDriveAuthorization = googleDriveAuthorization,
+            backupProvider = backupProvider,
             backupPreferencesDatasource = backupPreferencesDatasource,
             backupFileSerializer = backupFileSerializer
         )
@@ -70,8 +66,9 @@ class BackupRepositoryImplTest : BaseUnitTest() {
         }
 
     @Test
-    fun `GIVEN a granted authorization WHEN connect is called THEN the connection must be persisted and the email kept when available`() =
+    fun `GIVEN a completed provider connect WHEN connect is called THEN the connection must be persisted and the account kept when available`() =
         runBlockingUnitTest {
+            backupProvider.connectOutcome = BackupProviderOutcome.Completed("user@gmail.com")
             coEvery { backupPreferencesDatasource.isConnected() } returns true
             coEvery { backupPreferencesDatasource.getConnectedAccountEmail() } returns "user@gmail.com"
             coEvery { backupPreferencesDatasource.getLastBackupDate() } returns null
@@ -91,9 +88,7 @@ class BackupRepositoryImplTest : BaseUnitTest() {
     @Test
     fun `GIVEN a consent requirement WHEN connect is called THEN it must fail with NeedsConsent`() =
         runBlockingUnitTest {
-            val pendingIntent = mockk<android.app.PendingIntent>()
-            googleDriveAuthorization.outcome =
-                GoogleDriveAuthorization.AuthorizationOutcome.NeedsConsent(pendingIntent)
+            backupProvider.connectOutcome = BackupProviderOutcome.NeedsUserConsent
 
             val result = sut.connect()
 
@@ -101,63 +96,62 @@ class BackupRepositoryImplTest : BaseUnitTest() {
         }
 
     @Test
-    fun `GIVEN an authorization failure WHEN connect is called THEN it must fail with DriveIoError`() =
+    fun `GIVEN a provider failure WHEN connect is called THEN it must fail with ProviderIoError`() =
         runBlockingUnitTest {
-            googleDriveAuthorization.outcome =
-                GoogleDriveAuthorization.AuthorizationOutcome.Failed(java.io.IOException("offline"))
+            backupProvider.connectOutcome =
+                BackupProviderOutcome.Failed(IOException("offline"))
 
             val result = sut.connect()
 
-            assertTrue(result.exceptionOrNull() is BackupError.DriveIoError)
+            assertTrue(result.exceptionOrNull() is BackupError.ProviderIoError)
         }
 
     @Test
-    fun `GIVEN an authorized session WHEN createBackup is called THEN it must write the backup file and stamp the last backup date`() =
+    fun `GIVEN an authorized provider WHEN createBackup is called THEN it must write the backup content and stamp the last backup date`() =
         runBlockingUnitTest {
             coEvery { checklistDatasource.getAllChecklistsWithTasks() } returns listOf(checklistWithTasks())
             coEvery { backupFileSerializer.serialize(any()) } returns validSerializedBackup()
-            coEvery { driveBackupDatasource.write(any(), any(), any()) } returns Result.success(Unit)
+            backupProvider.writeOutcome = BackupProviderOutcome.Completed(Unit)
 
             val result = sut.createBackup()
 
             assertTrue(result.isSuccess)
-            coVerify(exactly = 1) {
-                driveBackupDatasource.write("token", GoogleDriveBackupConfig.BACKUP_FILE_NAME, any())
-            }
+            assertEquals(1, backupProvider.writtenContent.size)
+            assertArrayEquals(validSerializedBackup().toByteArray(), backupProvider.writtenContent.first())
             coVerify(exactly = 1) { backupPreferencesDatasource.setLastBackupDate(any()) }
         }
 
     @Test
-    fun `GIVEN a drive write failure WHEN createBackup is called THEN it must fail with DriveIoError and not stamp the last backup date`() =
+    fun `GIVEN a provider write failure WHEN createBackup is called THEN it must fail with ProviderIoError and not stamp the last backup date`() =
         runBlockingUnitTest {
             coEvery { checklistDatasource.getAllChecklistsWithTasks() } returns listOf(checklistWithTasks())
             coEvery { backupFileSerializer.serialize(any()) } returns validSerializedBackup()
-            coEvery { driveBackupDatasource.write(any(), any(), any()) } returns
-                Result.failure(java.io.IOException("drive down"))
+            backupProvider.writeOutcome = BackupProviderOutcome.Failed(IOException("provider down"))
 
             val result = sut.createBackup()
 
-            assertTrue(result.exceptionOrNull() is BackupError.DriveIoError)
+            assertTrue(result.exceptionOrNull() is BackupError.ProviderIoError)
             coVerify(inverse = true) { backupPreferencesDatasource.setLastBackupDate(any()) }
         }
 
     @Test
-    fun `GIVEN no connected account WHEN createBackup is called THEN it must fail with NeedsConsent`() =
+    fun `GIVEN a consent requirement WHEN createBackup is called THEN it must fail with NeedsConsent`() =
         runBlockingUnitTest {
-            val pendingIntent = mockk<android.app.PendingIntent>()
-            googleDriveAuthorization.outcome =
-                GoogleDriveAuthorization.AuthorizationOutcome.NeedsConsent(pendingIntent)
+            coEvery { checklistDatasource.getAllChecklistsWithTasks() } returns listOf(checklistWithTasks())
+            coEvery { backupFileSerializer.serialize(any()) } returns validSerializedBackup()
+            backupProvider.writeOutcome = BackupProviderOutcome.NeedsUserConsent
 
             val result = sut.createBackup()
 
             assertTrue(result.exceptionOrNull() is BackupError.NeedsConsent)
+            coVerify(inverse = true) { backupPreferencesDatasource.setLastBackupDate(any()) }
         }
 
     @Test
-    fun `GIVEN an authorized session WHEN restoreBackup is called THEN it must replace all checklists`() =
+    fun `GIVEN an authorized provider WHEN restoreBackup is called THEN it must replace all checklists`() =
         runBlockingUnitTest {
-            coEvery { driveBackupDatasource.read(any(), any()) } returns
-                Result.success(validSerializedBackup().toByteArray())
+            backupProvider.readOutcome =
+                BackupProviderOutcome.Completed(validSerializedBackup().toByteArray())
             coEvery { backupFileSerializer.deserialize(any()) } returns validBackupFile()
             coEvery { checklistDatasource.replaceAllChecklists(any()) } returns Unit
 
@@ -170,9 +164,9 @@ class BackupRepositoryImplTest : BaseUnitTest() {
         }
 
     @Test
-    fun `GIVEN no backup file on drive WHEN restoreBackup is called THEN it must fail with NoBackupFound`() =
+    fun `GIVEN no backup at the provider WHEN restoreBackup is called THEN it must fail with NoBackupFound`() =
         runBlockingUnitTest {
-            coEvery { driveBackupDatasource.read(any(), any()) } returns Result.success(null)
+            backupProvider.readOutcome = BackupProviderOutcome.Completed(null)
 
             val result = sut.restoreBackup()
 
@@ -182,8 +176,7 @@ class BackupRepositoryImplTest : BaseUnitTest() {
     @Test
     fun `GIVEN a corrupted backup file WHEN restoreBackup is called THEN it must fail with CorruptedBackupFile`() =
         runBlockingUnitTest {
-            coEvery { driveBackupDatasource.read(any(), any()) } returns
-                Result.success("corrupted".toByteArray())
+            backupProvider.readOutcome = BackupProviderOutcome.Completed("corrupted".toByteArray())
             coEvery { backupFileSerializer.deserialize(any()) } throws
                 BackupFileSerializerException(SerializationException("invalid json"))
 
@@ -194,23 +187,22 @@ class BackupRepositoryImplTest : BaseUnitTest() {
         }
 
     @Test
-    fun `GIVEN a drive read failure WHEN restoreBackup is called THEN it must fail with DriveIoError`() =
+    fun `GIVEN a provider read failure WHEN restoreBackup is called THEN it must fail with ProviderIoError`() =
         runBlockingUnitTest {
-            coEvery { driveBackupDatasource.read(any(), any()) } returns
-                Result.failure(java.io.IOException("drive down"))
+            backupProvider.readOutcome = BackupProviderOutcome.Failed(IOException("provider down"))
 
             val result = sut.restoreBackup()
 
-            assertTrue(result.exceptionOrNull() is BackupError.DriveIoError)
+            assertTrue(result.exceptionOrNull() is BackupError.ProviderIoError)
         }
 
     @Test
-    fun `GIVEN a connected account WHEN disconnect is called THEN the access must be revoked and preferences cleared`() =
+    fun `GIVEN a connected account WHEN disconnect is called THEN the provider must disconnect and preferences must be cleared`() =
         runBlockingUnitTest {
             val result = sut.disconnect()
 
             assertTrue(result.isSuccess)
-            assertEquals(1, googleDriveAuthorization.revokeAccessCalls)
+            assertEquals(1, backupProvider.disconnectCalls)
             verify(exactly = 1) {
                 backupPreferencesDatasource.setConnectionState(
                     connected = false,
