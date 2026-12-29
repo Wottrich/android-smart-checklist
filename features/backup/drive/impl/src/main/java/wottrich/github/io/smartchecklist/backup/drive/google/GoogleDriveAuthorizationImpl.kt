@@ -1,16 +1,17 @@
-package wottrich.github.io.smartchecklist.backup.google
+package wottrich.github.io.smartchecklist.backup.drive.google
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.auth.api.identity.RevokeAccessRequest
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
-import com.google.api.services.drive.DriveScopes
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization.AuthorizationOutcome
+import wottrich.github.io.smartchecklist.backup.drive.google.GoogleDriveAuthorization.AuthorizationOutcome
 import wottrich.github.io.smartchecklist.coroutines.dispatcher.DispatchersProviders
 
 /**
@@ -48,7 +49,7 @@ internal class GoogleDriveAuthorizationImpl(
      */
     private suspend fun authorizeDriveScope(): AuthorizationOutcome {
         val request = AuthorizationRequest.Builder()
-            .setRequestedScopes(listOf(Scope(DriveScopes.DRIVE_APPDATA)))
+            .setRequestedScopes(listOf(Scope(GoogleDriveBackupConfig.DRIVE_APPDATA_SCOPE)))
             .build()
         return try {
             authorizationClient.authorize(request).await().toOutcome()
@@ -70,6 +71,39 @@ internal class GoogleDriveAuthorizationImpl(
         }
     }
 
+    override suspend fun revokeAccess() {
+        withContext(dispatchersProviders.io) {
+            try {
+                val request = RevokeAccessRequest.builder()
+                    .setScopes(listOf(Scope(GoogleDriveBackupConfig.DRIVE_APPDATA_SCOPE)))
+                    .build()
+                authorizationClient.revokeAccess(request).await()
+            } catch (ignored: Exception) {
+                // Revocation is best-effort; disconnect must not fail because of it.
+            }
+        }
+    }
+
+    override suspend fun diagnoseCanceledConsent(consentResultIntent: Intent?) {
+        withContext(dispatchersProviders.io) {
+            when {
+                consentResultIntent == null ->
+                    Log.w(TAG, "Consent canceled without result data")
+
+                else -> try {
+                    // The decoded value is irrelevant on the cancel path — forcing
+                    // the call is what surfaces the real ApiException status.
+                    authorizationClient.getAuthorizationResultFromIntent(consentResultIntent)
+                    Log.w(TAG, "Consent canceled with a decodable result")
+                } catch (apiException: ApiException) {
+                    Log.w(TAG, "Consent failed with status ${apiException.statusCode}", apiException)
+                } catch (exception: Exception) {
+                    Log.w(TAG, "Consent failed", exception)
+                }
+            }
+        }
+    }
+
     private fun AuthorizationResult.toOutcome(): AuthorizationOutcome {
         return if (hasResolution()) {
             val pendingIntent = pendingIntent
@@ -85,16 +119,7 @@ internal class GoogleDriveAuthorizationImpl(
         }
     }
 
-    override suspend fun revokeAccess() {
-        withContext(dispatchersProviders.io) {
-            try {
-                val request = RevokeAccessRequest.builder()
-                    .setScopes(listOf(Scope(DriveScopes.DRIVE_APPDATA)))
-                    .build()
-                authorizationClient.revokeAccess(request).await()
-            } catch (ignored: Exception) {
-                // Revocation is best-effort; disconnect must not fail because of it.
-            }
-        }
+    private companion object {
+        const val TAG = "BackupConsent"
     }
 }

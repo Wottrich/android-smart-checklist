@@ -24,16 +24,19 @@ import wottrich.github.io.smartchecklist.backup.domain.usecase.DisconnectGoogleD
 import wottrich.github.io.smartchecklist.backup.domain.usecase.GetBackupStatusUseCaseImpl
 import wottrich.github.io.smartchecklist.backup.domain.usecase.RestoreBackupUseCaseImpl
 import wottrich.github.io.smartchecklist.backup.domain.usecase.SetAutoBackupEnabledUseCaseImpl
-import wottrich.github.io.smartchecklist.backup.google.DriveBackupDatasource
-import wottrich.github.io.smartchecklist.backup.google.DriveBackupDatasourceImpl
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorization
-import wottrich.github.io.smartchecklist.backup.google.GoogleDriveAuthorizationImpl
+import wottrich.github.io.smartchecklist.backup.drive.google.GoogleDriveAuthorization
 import wottrich.github.io.smartchecklist.backup.navigation.BackupContextNavigator
 import wottrich.github.io.smartchecklist.backup.presentation.viewmodel.BackupViewModel
 import wottrich.github.io.smartchecklist.backup.worker.AutoBackupRunner
 import wottrich.github.io.smartchecklist.backup.worker.AutoBackupScheduler
 import wottrich.github.io.smartchecklist.backup.worker.WorkManagerAutoBackupScheduler
 
+/**
+ * Koin module of the backup FEATURE. The backup destination is not wired here:
+ * `BackupProvider` implementations live in their own provider modules (the
+ * Google Drive one registers `driveBackupModule`) and are resolved through the
+ * neutral contract.
+ */
 val backupModule = module {
     navigator()
     datasources()
@@ -60,13 +63,6 @@ private fun Module.navigator() {
 
 private fun Module.datasources() {
     single<BackupPreferencesDatasource> { BackupPreferencesDatasourceImpl(androidContext()) }
-    single<GoogleDriveAuthorization> {
-        GoogleDriveAuthorizationImpl(
-            context = androidContext(),
-            dispatchersProviders = get()
-        )
-    }
-    single<DriveBackupDatasource> { DriveBackupDatasourceImpl(get()) }
     factory<BackupFileSerializer> { BackupFileSerializerImpl() }
 }
 
@@ -75,8 +71,7 @@ private fun Module.repository() {
         BackupRepositoryImpl(
             dispatchersProviders = get(),
             checklistDatasource = get(),
-            driveBackupDatasource = get(),
-            googleDriveAuthorization = get(),
+            backupProvider = get(),
             backupPreferencesDatasource = get(),
             backupFileSerializer = get(),
             autoBackupScheduler = get()

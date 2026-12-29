@@ -36,7 +36,7 @@ internal class AutoBackupRunner(
         return when {
             error == null -> AutoBackupAttempt.BackedUp
             // Transient Drive/network failure — retrying with backoff may still succeed.
-            error is BackupError.DriveIoError -> AutoBackupAttempt.Retry
+            error is BackupError.ProviderIoError -> AutoBackupAttempt.Retry
             // A background retry cannot fix the remaining failures: consent was
             // revoked outside the app (NeedsConsent) or the error is not an I/O
             // problem. The next attempt happens on the next periodic run;

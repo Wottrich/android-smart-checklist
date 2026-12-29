@@ -72,7 +72,7 @@ class AutoBackupRunnerTest : BaseUnitTest() {
         runBlockingUnitTest {
             every { backupPreferencesDatasource.isConnected() } returns true
             every { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
-            coEvery { createBackupUseCase() } returns Result.failure(BackupError.DriveIoError(java.io.IOException("offline")))
+            coEvery { createBackupUseCase() } returns Result.failure(BackupError.ProviderIoError(java.io.IOException("offline")))
 
             val attempt = sut.runAttempt()
 

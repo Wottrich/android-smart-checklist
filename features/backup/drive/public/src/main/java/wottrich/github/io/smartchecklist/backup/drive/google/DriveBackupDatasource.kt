@@ -1,11 +1,12 @@
-package wottrich.github.io.smartchecklist.backup.google
+package wottrich.github.io.smartchecklist.backup.drive.google
 
 import wottrich.github.io.smartchecklist.coroutines.base.Result
 
 /**
- * The only seam allowed to touch the Google Drive API. Scoped to the hidden
- * `appDataFolder` (scope `drive.appdata`) — the user never sees these files in
- * their Drive UI.
+ * Google Drive `appDataFolder` file operations — the data seam INSIDE the Drive
+ * provider (the feature-facing contract is the neutral `BackupProvider`,
+ * implemented by `GoogleDriveProvider`). Scoped to the hidden `appDataFolder`
+ * (scope `drive.appdata`) — the user never sees these files in their Drive UI.
  */
 interface DriveBackupDatasource {
 

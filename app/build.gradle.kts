@@ -63,6 +63,7 @@ dependencies {
     implementation(project(path = ":infrastructure:components:android"))
     implementation(project(path = ":infrastructure:components:kotlin"))
     implementation(project(path = ":domain:coroutines"))
+    implementation(project(path = ":features:backup:drive:impl"))
     implementation(project(path = ":features:backup:impl"))
     implementation(project(path = ":features:checklist:impl"))
     implementation(project(path = ":features:task:impl"))
