@@ -45,6 +45,14 @@ keystore.properties
 *.jks
 *.keystore
 
+# Local agent links created by tools/agents/link_agent_workspace.py
+/.claude/rules
+/.claude/skills
+/.codex/project-rules
+/.codex/skills
+__pycache__/
+*.pyc
+
 # Play Store service account (if ever written to disk)
 play-service-account.json
 

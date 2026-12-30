@@ -1,6 +1,5 @@
 ---
 description: Git workflow — branches, PR targets, version bumps
-alwaysApply: true
 ---
 
 # Git workflow

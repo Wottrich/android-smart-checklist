@@ -4,6 +4,18 @@ Offline-first Android checklist app: Kotlin, 100% Jetpack Compose, Room, Koin DI
 
 Full documentation: [`docs/README.md`](docs/README.md) — [Architecture](docs/architecture.md) · [Libraries](docs/libraries.md) · [Tooling & Build](docs/tooling.md) · [Conventions](docs/conventions.md) · [Testing](docs/testing.md) · [Glossary](docs/glossary.md)
 
+## Shared agent configuration
+
+Read applicable rules in [`.agents/rules/`](.agents/rules/) before making changes. Rules without `paths` apply to every task. For rules with `paths`, match the repository-relative paths of files being changed and recheck when the scope expands. Codex does not automatically load Markdown from `.agents/rules/`.
+
+- Always read [Git workflow](.agents/rules/git-workflow.md) and [product guardrails](.agents/rules/offline-guardrails.md).
+- Read [architecture](.agents/rules/architecture.md) for Kotlin in `features/`, `app/src/main/`, and `infrastructure/`.
+- For Kotlin, read [dependency injection](.agents/rules/dependency-injection.md), [design system](.agents/rules/design-system.md), [naming](.agents/rules/naming.md), and [resources](.agents/rules/resources.md).
+- For Gradle files and convention plugins, read [build tooling](.agents/rules/build-tooling.md).
+- For Kotlin tests, read [testing](.agents/rules/testing.md). For XML resources, read [resources](.agents/rules/resources.md).
+
+Project skills live in [`.agents/skills/`](.agents/skills/) and are discoverable by Codex. See [agent setup](docs/agent-setup.md) for Claude links and local setup.
+
 ## Commands
 
 ```bash

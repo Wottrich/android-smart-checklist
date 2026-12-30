@@ -1,6 +1,6 @@
 ---
 description: Naming conventions for classes, suffixes, and project-specific vocabulary
-globs:
+paths:
   - "**/*.kt"
 ---
 

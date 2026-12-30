@@ -1,6 +1,6 @@
 ---
 description: MVVM + unidirectional data flow rules — layers, use cases, ViewModels, navigation
-globs:
+paths:
   - "features/**/*.kt"
   - "app/src/main/**/*.kt"
   - "infrastructure/**/*.kt"

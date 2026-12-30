@@ -1,6 +1,6 @@
 ---
 description: Koin DI registration and aggregation rules
-globs:
+paths:
   - "**/*.kt"
 ---
 

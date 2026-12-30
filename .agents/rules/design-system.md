@@ -1,6 +1,6 @@
 ---
 description: Design system rules — theme colors, typography, dimens, baseui usage
-globs:
+paths:
   - "**/*.kt"
 ---
 
