@@ -3,6 +3,9 @@ description: Resource and localization rules — every string in English and pt-
 paths:
   - "**/src/main/res/**/*.xml"
   - "**/*.kt"
+globs:
+  - "**/src/main/res/**/*.xml"
+  - "**/*.kt"
 ---
 
 # Resources & localization

@@ -6,6 +6,12 @@ paths:
   - "gradle/libs.versions.toml"
   - "gradle-conventions/**"
   - "settings.gradle"
+globs:
+  - "**/*.gradle"
+  - "**/*.gradle.kts"
+  - "gradle/libs.versions.toml"
+  - "gradle-conventions/**"
+  - "settings.gradle"
 ---
 
 # Build & tooling

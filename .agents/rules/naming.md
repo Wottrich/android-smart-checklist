@@ -2,6 +2,8 @@
 description: Naming conventions for classes, suffixes, and project-specific vocabulary
 paths:
   - "**/*.kt"
+globs:
+  - "**/*.kt"
 ---
 
 # Naming conventions

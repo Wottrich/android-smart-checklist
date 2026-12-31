@@ -2,6 +2,8 @@
 description: Koin DI registration and aggregation rules
 paths:
   - "**/*.kt"
+globs:
+  - "**/*.kt"
 ---
 
 # Dependency injection (Koin)

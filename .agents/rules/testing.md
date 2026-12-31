@@ -3,6 +3,9 @@ description: Test conventions — BaseUnitTest, GIVEN/WHEN/THEN naming, MockK, t
 paths:
   - "**/src/test/**/*.kt"
   - "test-tools/**/*.kt"
+globs:
+  - "**/src/test/**/*.kt"
+  - "test-tools/**/*.kt"
 ---
 
 # Testing

@@ -6,7 +6,7 @@ Full documentation: [`docs/README.md`](docs/README.md) — [Architecture](docs/a
 
 ## Shared agent configuration
 
-Read applicable rules in [`.agents/rules/`](.agents/rules/) before making changes. Rules without `paths` apply to every task. For rules with `paths`, match the repository-relative paths of files being changed and recheck when the scope expands. Codex does not automatically load Markdown from `.agents/rules/`.
+Read applicable rules in [`.agents/rules/`](.agents/rules/) before making changes. Rules without `globs` apply to every task. For rules with `globs`, match the repository-relative paths of files being changed and recheck when the scope expands. Codex does not automatically load these Markdown rules or interpret their frontmatter. The `paths` field repeats the same patterns for Claude Code.
 
 - Always read [Git workflow](.agents/rules/git-workflow.md) and [product guardrails](.agents/rules/offline-guardrails.md).
 - Read [architecture](.agents/rules/architecture.md) for Kotlin in `features/`, `app/src/main/`, and `infrastructure/`.
