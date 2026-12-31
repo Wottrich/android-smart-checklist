@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.bundles.compose.default)
     implementation(libs.bundles.compose.navigation.default)
     implementation(libs.android.activity.compose)
+    implementation(libs.android.core.ktx)
     implementation(project(path = ":domain:coroutines"))
     implementation(project(path = ":datasource:public"))
     implementation(project(path = ":infrastructure:components:android"))

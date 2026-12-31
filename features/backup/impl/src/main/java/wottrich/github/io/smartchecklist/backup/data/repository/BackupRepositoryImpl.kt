@@ -1,6 +1,8 @@
 package wottrich.github.io.smartchecklist.backup.data.repository
 
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import wottrich.github.io.smartchecklist.backup.data.BackupPreferencesDatasource
 import wottrich.github.io.smartchecklist.backup.data.backupfile.BackupFileModel
 import wottrich.github.io.smartchecklist.backup.data.mapper.toBackupModel
@@ -34,13 +36,14 @@ internal class BackupRepositoryImpl(
     private val backupPreferencesDatasource: BackupPreferencesDatasource,
     private val backupFileSerializer: BackupFileSerializer,
     private val autoBackupScheduler: AutoBackupScheduler,
+    private val backupWriteLock: BackupWriteLock,
 ) : BackupRepository {
 
     override suspend fun getBackupStatus(): BackupStatusModel = BackupStatusModel(
         isConnected = backupPreferencesDatasource.isConnected(),
         connectedAccountEmail = backupPreferencesDatasource.getConnectedAccountEmail(),
         lastBackupDate = backupPreferencesDatasource.getLastBackupDate(),
-        isAutoBackupEnabled = backupPreferencesDatasource.isAutoBackupEnabled()
+        isAutoBackupEnabled = isAutoBackupActive()
     )
 
     override suspend fun connect(): Result<BackupStatusModel> {
@@ -49,6 +52,8 @@ internal class BackupRepositoryImpl(
                 // The account name is best-effort: the grant itself — not the
                 // name — is what "connected" means.
                 val status = withContext(dispatchersProviders.io) {
+                    // A new connection may refer to a different Drive account.
+                    backupPreferencesDatasource.setAutoBackupApproved(false)
                     backupPreferencesDatasource.setConnectionState(
                         connected = true,
                         connectedAccountEmail = outcome.value,
@@ -70,14 +75,14 @@ internal class BackupRepositoryImpl(
 
     override suspend fun disconnect(): Result<UseCase.Empty> {
         return withContext(dispatchersProviders.io) {
+            backupPreferencesDatasource.setAutoBackupApproved(false)
+            autoBackupScheduler.cancelAutoBackup()
             backupProvider.disconnect()
             backupPreferencesDatasource.setConnectionState(
                 connected = false,
                 connectedAccountEmail = null,
                 lastBackupDate = null
             )
-            // The preference survives disconnects; only the periodic work stops.
-            autoBackupScheduler.cancelAutoBackup()
             Result.success(UseCase.Empty())
         }
     }
@@ -85,6 +90,7 @@ internal class BackupRepositoryImpl(
     override suspend fun setAutoBackupEnabled(enabled: Boolean): Result<UseCase.Empty> {
         return withContext(dispatchersProviders.io) {
             backupPreferencesDatasource.setAutoBackupEnabled(enabled)
+            backupPreferencesDatasource.setAutoBackupApproved(enabled)
             syncAutoBackupSchedule()
             Result.success(UseCase.Empty())
         }
@@ -92,20 +98,27 @@ internal class BackupRepositoryImpl(
 
     /**
      * Keeps the periodic work in step with the persisted preference — safe to call
-     * repeatedly (`KEEP` never resets the schedule timer). While disconnected
-     * nothing is scheduled; connecting again later resumes the schedule.
+     * repeatedly (`KEEP` never resets the schedule timer). A new connection
+     * requires fresh approval before automatic writes can resume.
      */
     private fun syncAutoBackupSchedule() {
-        val canAutoBackup = backupPreferencesDatasource.isConnected() &&
-            backupPreferencesDatasource.isAutoBackupEnabled()
-        if (canAutoBackup) {
+        if (isAutoBackupActive()) {
             autoBackupScheduler.scheduleAutoBackup()
         } else {
             autoBackupScheduler.cancelAutoBackup()
         }
     }
 
+    private fun isAutoBackupActive(): Boolean =
+        backupPreferencesDatasource.isConnected() &&
+            backupPreferencesDatasource.isAutoBackupEnabled() &&
+            backupPreferencesDatasource.isAutoBackupApproved()
+
     override suspend fun createBackup(): Result<UseCase.Empty> {
+        return backupWriteLock.withLock { writeBackup() }
+    }
+
+    private suspend fun writeBackup(): Result<UseCase.Empty> {
         return withContext(dispatchersProviders.io) {
             val now = System.currentTimeMillis()
             val backupFile = BackupFileModel(
@@ -115,7 +128,7 @@ internal class BackupRepositoryImpl(
             val content = try {
                 backupFileSerializer.serialize(backupFile).toByteArray(Charsets.UTF_8)
             } catch (exception: Exception) {
-                return@withContext Result.failure(BackupError.ProviderIoError(exception))
+                return@withContext Result.failure(BackupError.SerializationError(exception))
             }
             when (val outcome = backupProvider.write(content)) {
                 is BackupProviderOutcome.Completed -> {
@@ -159,4 +172,11 @@ internal class BackupRepositoryImpl(
             Result.success(UseCase.Empty())
         }
     }
+}
+
+/** Shared across repository instances so snapshots and uploads cannot overtake each other. */
+internal class BackupWriteLock {
+    private val mutex = Mutex()
+
+    suspend fun <T> withLock(block: suspend () -> T): T = mutex.withLock { block() }
 }

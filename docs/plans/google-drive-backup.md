@@ -53,7 +53,7 @@ Reverse-engineered facts that drive this plan:
 | Backup format | Single JSON file `smart-checklist-backup.json` (versioned schema, see Step 2) |
 | Auth stack (modern) | Credential Manager (`androidx.credentials` + `googleid`) for account selection, then `AuthorizationClient` (`play-services-auth`) for the `drive.appdata` OAuth grant + access token |
 | Phase 1 (this plan) | **Manual**: connect account → "Backup now" → "Restore from backup" → show connected account + last-backup date |
-| Phase 2 (follow-up) | Auto-backup every 24h with WorkManager (`:features:backup:impl` package `…backup.worker`). **Implemented** on `feature/auto-backup` (PR into `feature/drive-backup`): the toggle lives on the Backup screen (visible while connected) since no app-settings screen exists yet; the preference persists across disconnects and scheduling is driven by the repository (connect/disconnect/toggle) |
+| Phase 2 (follow-up) | Auto-backup every 24h with WorkManager (`:features:backup:impl` package `…backup.worker`). **Implemented** on `feature/auto-backup` (PR into `feature/drive-backup`): the toggle lives on the Backup screen (visible while connected) since no app-settings screen exists yet; the preference persists across disconnects, but automatic writes require fresh confirmation after reconnecting; scheduling is driven by the repository (connect/disconnect/toggle) |
 | Restore strategy | **Full replace** inside one Room transaction, guarded by a confirmation dialog (deterministic; avoids merge complexity). Merge-by-uuid can come later |
 | Guardrails | `INTERNET` permission is added **only** for this feature (explicit owner decision via issue #94). Everything else stays: no analytics, no Firebase, `allowBackup=false` unchanged |
 

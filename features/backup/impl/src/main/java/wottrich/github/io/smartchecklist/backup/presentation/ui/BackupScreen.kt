@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -82,6 +83,7 @@ private fun BackupScreenContent(
 
     var showRestoreConfirmation by remember { mutableStateOf(false) }
     var showDisconnectConfirmation by remember { mutableStateOf(false) }
+    var showAutoBackupConfirmation by remember { mutableStateOf(false) }
 
     LaunchedEffect(key1 = viewModel.uiEffects) {
         viewModel.uiEffects.collect { effect ->
@@ -126,7 +128,11 @@ private fun BackupScreenContent(
                     onBackupNow = { viewModel.sendAction(BackupUiActions.Action.BackupNowAction) },
                     onRestore = { showRestoreConfirmation = true },
                     onSetAutoBackupEnabled = { isEnabled ->
-                        viewModel.sendAction(BackupUiActions.Action.SetAutoBackupEnabledAction(isEnabled))
+                        if (isEnabled) {
+                            showAutoBackupConfirmation = true
+                        } else {
+                            viewModel.sendAction(BackupUiActions.Action.SetAutoBackupEnabledAction(false))
+                        }
                     },
                 )
             }
@@ -156,6 +162,35 @@ private fun BackupScreenContent(
                 viewModel.sendAction(BackupUiActions.Action.DisconnectAction)
             },
             onNegative = { showDisconnectConfirmation = false }
+        )
+    }
+
+    if (showAutoBackupConfirmation) {
+        AlertDialog(
+            onDismissRequest = { showAutoBackupConfirmation = false },
+            title = { Text(text = stringResource(id = R.string.backup_auto_confirmation_title)) },
+            text = { Text(text = stringResource(id = R.string.backup_auto_confirmation_message)) },
+            confirmButton = {
+                SmartChecklistButton(onClick = {
+                    showAutoBackupConfirmation = false
+                    viewModel.sendAction(BackupUiActions.Action.SetAutoBackupEnabledAction(true))
+                }) {
+                    Text(text = stringResource(id = R.string.backup_auto_confirmation_replace))
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showAutoBackupConfirmation = false
+                        showRestoreConfirmation = true
+                    }) {
+                        Text(text = stringResource(id = R.string.backup_restore))
+                    }
+                    TextButton(onClick = { showAutoBackupConfirmation = false }) {
+                        Text(text = stringResource(id = R.string.backup_dialog_negative))
+                    }
+                }
+            }
         )
     }
 }

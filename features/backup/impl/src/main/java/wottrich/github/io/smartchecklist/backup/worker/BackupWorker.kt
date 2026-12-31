@@ -23,7 +23,7 @@ class BackupWorker(
 
     override suspend fun doWork(): ListenableWorker.Result {
         val runner: AutoBackupRunner = GlobalContext.get().get()
-        return when (runner.runAttempt()) {
+        return when (runner.runAttempt(runAttemptCount)) {
             AutoBackupAttempt.BackedUp, AutoBackupAttempt.Skipped -> ListenableWorker.Result.success()
             AutoBackupAttempt.Retry -> ListenableWorker.Result.retry()
         }

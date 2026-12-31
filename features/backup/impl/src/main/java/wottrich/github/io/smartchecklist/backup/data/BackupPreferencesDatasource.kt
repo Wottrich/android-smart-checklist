@@ -1,6 +1,7 @@
 package wottrich.github.io.smartchecklist.backup.data
 
 import android.content.Context
+import androidx.core.content.edit
 
 /**
  * Key-value storage of the backup feature — the first of its kind in the app.
@@ -24,6 +25,10 @@ interface BackupPreferencesDatasource {
     fun isAutoBackupEnabled(): Boolean
 
     fun setAutoBackupEnabled(enabled: Boolean)
+
+    fun isAutoBackupApproved(): Boolean
+
+    fun setAutoBackupApproved(approved: Boolean)
 }
 
 internal class BackupPreferencesDatasourceImpl(
@@ -77,11 +82,19 @@ internal class BackupPreferencesDatasourceImpl(
         preferences.edit().putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled).apply()
     }
 
+    override fun isAutoBackupApproved(): Boolean =
+        preferences.getBoolean(KEY_AUTO_BACKUP_APPROVED, false)
+
+    override fun setAutoBackupApproved(approved: Boolean) {
+        preferences.edit { putBoolean(KEY_AUTO_BACKUP_APPROVED, approved) }
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "backup_prefs"
         const val KEY_CONNECTED = "connected"
         const val KEY_CONNECTED_ACCOUNT_EMAIL = "connectedAccountEmail"
         const val KEY_LAST_BACKUP_DATE = "lastBackupDate"
         const val KEY_AUTO_BACKUP_ENABLED = "autoBackupEnabled"
+        const val KEY_AUTO_BACKUP_APPROVED = "autoBackupApproved"
     }
 }

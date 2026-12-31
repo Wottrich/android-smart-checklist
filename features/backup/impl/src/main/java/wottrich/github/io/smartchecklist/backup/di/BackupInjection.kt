@@ -10,6 +10,7 @@ import wottrich.github.io.smartchecklist.backup.data.BackupPreferencesDatasource
 import wottrich.github.io.smartchecklist.backup.data.BackupPreferencesDatasourceImpl
 import wottrich.github.io.smartchecklist.backup.data.repository.BackupRepository
 import wottrich.github.io.smartchecklist.backup.data.repository.BackupRepositoryImpl
+import wottrich.github.io.smartchecklist.backup.data.repository.BackupWriteLock
 import wottrich.github.io.smartchecklist.backup.data.serializer.BackupFileSerializer
 import wottrich.github.io.smartchecklist.backup.data.serializer.BackupFileSerializerImpl
 import wottrich.github.io.smartchecklist.backup.domain.ConnectGoogleDriveUseCase
@@ -74,9 +75,11 @@ private fun Module.repository() {
             backupProvider = get(),
             backupPreferencesDatasource = get(),
             backupFileSerializer = get(),
-            autoBackupScheduler = get()
+            autoBackupScheduler = get(),
+            backupWriteLock = get()
         )
     }
+    single { BackupWriteLock() }
 }
 
 private fun Module.useCases() {

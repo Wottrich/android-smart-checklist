@@ -15,6 +15,9 @@ sealed class BackupError(exception: Exception? = null) : Exception(exception) {
     /** Any I/O failure while talking to the backup provider. */
     class ProviderIoError(exception: Exception) : BackupError(exception)
 
+    /** The local data could not be encoded for upload. */
+    class SerializationError(exception: Exception) : BackupError(exception)
+
     /** The stored backup file exists but cannot be parsed (or its schema is unknown). */
     class CorruptedBackupFile : BackupError()
 }

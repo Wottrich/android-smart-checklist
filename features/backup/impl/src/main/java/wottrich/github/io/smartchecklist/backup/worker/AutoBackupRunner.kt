@@ -3,6 +3,9 @@ package wottrich.github.io.smartchecklist.backup.worker
 import wottrich.github.io.smartchecklist.backup.data.BackupPreferencesDatasource
 import wottrich.github.io.smartchecklist.backup.domain.BackupError
 import wottrich.github.io.smartchecklist.backup.domain.CreateBackupUseCase
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 /** Outcome of one headless auto-backup attempt. */
 internal sealed class AutoBackupAttempt {
@@ -26,22 +29,31 @@ internal class AutoBackupRunner(
     private val createBackupUseCase: CreateBackupUseCase,
 ) {
 
-    suspend fun runAttempt(): AutoBackupAttempt {
+    suspend fun runAttempt(runAttemptCount: Int = 0): AutoBackupAttempt {
         val canRun = backupPreferencesDatasource.isConnected() &&
-            backupPreferencesDatasource.isAutoBackupEnabled()
+            backupPreferencesDatasource.isAutoBackupEnabled() &&
+            backupPreferencesDatasource.isAutoBackupApproved()
         if (!canRun) return AutoBackupAttempt.Skipped
 
         val backup = createBackupUseCase()
         val error = backup.exceptionOrNull()
         return when {
             error == null -> AutoBackupAttempt.BackedUp
-            // Transient Drive/network failure — retrying with backoff may still succeed.
-            error is BackupError.ProviderIoError -> AutoBackupAttempt.Retry
-            // A background retry cannot fix the remaining failures: consent was
-            // revoked outside the app (NeedsConsent) or the error is not an I/O
-            // problem. The next attempt happens on the next periodic run;
-            // interactive errors surface through the manual flow.
+            error is BackupError.ProviderIoError &&
+                error.cause.isTransientNetworkFailure() &&
+                runAttemptCount < MAX_RETRIES -> AutoBackupAttempt.Retry
+            // Resume at the next periodic run for other errors or after
+            // exhausting the network retry budget.
             else -> AutoBackupAttempt.Skipped
         }
+    }
+
+    private fun Throwable?.isTransientNetworkFailure(): Boolean =
+        generateSequence(this) { it.cause }.take(8).any {
+            it is SocketTimeoutException || it is SocketException || it is UnknownHostException
+        }
+
+    private companion object {
+        const val MAX_RETRIES = 3
     }
 }

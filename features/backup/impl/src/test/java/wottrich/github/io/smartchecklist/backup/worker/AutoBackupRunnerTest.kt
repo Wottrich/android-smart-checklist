@@ -60,6 +60,7 @@ class AutoBackupRunnerTest : BaseUnitTest() {
         runBlockingUnitTest {
             every { backupPreferencesDatasource.isConnected() } returns true
             every { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
+            every { backupPreferencesDatasource.isAutoBackupApproved() } returns true
             coEvery { createBackupUseCase() } returns successEmptyResult()
 
             val attempt = sut.runAttempt()
@@ -68,11 +69,14 @@ class AutoBackupRunnerTest : BaseUnitTest() {
         }
 
     @Test
-    fun `GIVEN a drive io failure WHEN the backup fails THEN the attempt must ask for a retry`() =
+    fun `GIVEN a network timeout WHEN the backup fails THEN the attempt must ask for a retry`() =
         runBlockingUnitTest {
             every { backupPreferencesDatasource.isConnected() } returns true
             every { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
-            coEvery { createBackupUseCase() } returns Result.failure(BackupError.ProviderIoError(java.io.IOException("offline")))
+            every { backupPreferencesDatasource.isAutoBackupApproved() } returns true
+            coEvery { createBackupUseCase() } returns Result.failure(
+                BackupError.ProviderIoError(java.net.SocketTimeoutException("offline"))
+            )
 
             val attempt = sut.runAttempt()
 
@@ -84,10 +88,50 @@ class AutoBackupRunnerTest : BaseUnitTest() {
         runBlockingUnitTest {
             every { backupPreferencesDatasource.isConnected() } returns true
             every { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
+            every { backupPreferencesDatasource.isAutoBackupApproved() } returns true
             coEvery { createBackupUseCase() } returns Result.failure(BackupError.NeedsConsent())
 
             val attempt = sut.runAttempt()
 
             assertEquals(AutoBackupAttempt.Skipped, attempt)
+        }
+
+    @Test
+    fun `GIVEN approval was removed WHEN an attempt runs THEN no backup is written`() =
+        runBlockingUnitTest {
+            every { backupPreferencesDatasource.isConnected() } returns true
+            every { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
+            every { backupPreferencesDatasource.isAutoBackupApproved() } returns false
+
+            assertEquals(AutoBackupAttempt.Skipped, sut.runAttempt())
+            coVerify(inverse = true) { createBackupUseCase() }
+        }
+
+    @Test
+    fun `GIVEN a serialization or provider configuration failure WHEN an attempt runs THEN it is skipped`() =
+        runBlockingUnitTest {
+            every { backupPreferencesDatasource.isConnected() } returns true
+            every { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
+            every { backupPreferencesDatasource.isAutoBackupApproved() } returns true
+            coEvery { createBackupUseCase() } returnsMany listOf(
+                Result.failure(BackupError.SerializationError(IllegalArgumentException())),
+                Result.failure(BackupError.ProviderIoError(IllegalStateException()))
+            )
+
+            assertEquals(AutoBackupAttempt.Skipped, sut.runAttempt())
+            assertEquals(AutoBackupAttempt.Skipped, sut.runAttempt())
+        }
+
+    @Test
+    fun `GIVEN network retries are exhausted WHEN an attempt runs THEN it is skipped`() =
+        runBlockingUnitTest {
+            every { backupPreferencesDatasource.isConnected() } returns true
+            every { backupPreferencesDatasource.isAutoBackupEnabled() } returns true
+            every { backupPreferencesDatasource.isAutoBackupApproved() } returns true
+            coEvery { createBackupUseCase() } returns Result.failure(
+                BackupError.ProviderIoError(java.net.SocketTimeoutException())
+            )
+
+            assertEquals(AutoBackupAttempt.Skipped, sut.runAttempt(runAttemptCount = 3))
         }
 }
