@@ -1,5 +1,8 @@
 ---
 description: Resource and localization rules — every string in English and pt-BR
+paths:
+  - "**/src/main/res/**/*.xml"
+  - "**/*.kt"
 globs:
   - "**/src/main/res/**/*.xml"
   - "**/*.kt"

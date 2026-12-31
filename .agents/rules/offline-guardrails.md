@@ -1,6 +1,5 @@
 ---
 description: Product guardrails — offline-only app, no permissions, no analytics, allowBackup
-alwaysApply: true
 ---
 
 # Product guardrails

@@ -14,7 +14,7 @@ Documentation for **Smart Checklist** — an offline-first Android checklist app
 ## Suggested reading order
 
 - **New human contributor**: Architecture → Conventions → Testing → Tooling
-- **AI coding agents**: start at the root [`AGENTS.md`](../AGENTS.md), which distills the operational essentials and links into these docs
+- **AI coding agents**: start at the root [`AGENTS.md`](../AGENTS.md) and see [agent setup](agent-setup.md) for shared rules and skills
 - **Upgrading a dependency**: Libraries → Tooling
 
 ## Source of truth

@@ -1,5 +1,11 @@
 ---
 description: Gradle build rules — convention plugins, version catalog, module wiring
+paths:
+  - "**/*.gradle"
+  - "**/*.gradle.kts"
+  - "gradle/libs.versions.toml"
+  - "gradle-conventions/**"
+  - "settings.gradle"
 globs:
   - "**/*.gradle"
   - "**/*.gradle.kts"
