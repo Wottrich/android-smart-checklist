@@ -20,6 +20,7 @@ All dependency coordinates and versions live in [`gradle/libs.versions.toml`](..
 | `kotlinx-serialization-json` (+ `kotlin-serialization` plugin) | Backup file JSON encoding (`BackupFileModel` schema, versioned) and the Drive API wire models (provider `api/` layer) | `:features:backup:public`, `:features:backup:impl`, `:features:backup:drive:impl` |
 | `play-services-auth` | `AuthorizationClient`: `drive.appdata` OAuth grant + access token for the backup provider (account selection happens inside its consent flow — no Credential Manager needed) | `:features:backup:drive:impl` |
 | `ktor-default` bundle (`ktor-client-core`, `ktor-client-android`, `ktor-client-content-negotiation`, `ktor-serialization-kotlinx-json`, `ktor-client-logging`) | Google Drive REST client — writes/reads the hidden `appDataFolder` backup file; the provider's `api/` endpoint layer is the only code touching HTTP | `:features:backup:drive:impl` |
+| `google-api-client-android`, `google-api-services-drive` | Google Drive REST client — writes/reads the hidden `appDataFolder` backup file (both artifacts exclude `guava:listenablefuture` to avoid the classpath clash) | `:features:backup:impl` |
 
 ## Toolchain / build-time
 

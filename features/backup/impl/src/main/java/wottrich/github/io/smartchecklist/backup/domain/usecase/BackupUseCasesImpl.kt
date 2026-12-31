@@ -7,6 +7,7 @@ import wottrich.github.io.smartchecklist.backup.domain.CreateBackupUseCase
 import wottrich.github.io.smartchecklist.backup.domain.DisconnectGoogleDriveUseCase
 import wottrich.github.io.smartchecklist.backup.domain.GetBackupStatusUseCase
 import wottrich.github.io.smartchecklist.backup.domain.RestoreBackupUseCase
+import wottrich.github.io.smartchecklist.backup.domain.SetAutoBackupEnabledUseCase
 import wottrich.github.io.smartchecklist.coroutines.UseCase
 import wottrich.github.io.smartchecklist.coroutines.base.Result
 
@@ -47,5 +48,13 @@ internal class RestoreBackupUseCaseImpl(
 ) : RestoreBackupUseCase() {
     override suspend fun execute(params: UseCase.None): Result<UseCase.Empty> {
         return backupRepository.restoreBackup()
+    }
+}
+
+internal class SetAutoBackupEnabledUseCaseImpl(
+    private val backupRepository: BackupRepository
+) : SetAutoBackupEnabledUseCase() {
+    override suspend fun execute(params: Boolean): Result<UseCase.Empty> {
+        return backupRepository.setAutoBackupEnabled(enabled = params)
     }
 }

@@ -12,6 +12,9 @@ interface BackupUiActions {
         data object BackupNowAction : Action()
         data object RestoreAction : Action()
 
+        /** New value for the auto-backup preference (the toggle on the Backup screen). */
+        data class SetAutoBackupEnabledAction(val isEnabled: Boolean) : Action()
+
         /** Carries the `onActivityResult` data of the consent screen (null = canceled). */
         data class ConsentCompletedAction(val consentResultIntent: Intent?) : Action()
 

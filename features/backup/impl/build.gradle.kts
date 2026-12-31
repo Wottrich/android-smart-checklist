@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.bundles.compose.default)
     implementation(libs.bundles.compose.navigation.default)
     implementation(libs.android.activity.compose)
+    implementation(libs.android.core.ktx)
     implementation(project(path = ":domain:coroutines"))
     implementation(project(path = ":datasource:public"))
     implementation(project(path = ":infrastructure:components:android"))
@@ -25,6 +26,8 @@ dependencies {
 
     // Backup file JSON encoding (the versioned schema lives in :features:backup:public).
     implementation(libs.kotlinx.serialization.json)
+    // WorkManager — auto-backup scheduling (Drive backup issue #94, Phase 2).
+    implementation(libs.android.work.runtime.ktx)
 
     testImplementation(project(path = ":test-tools"))
     testImplementation(libs.bundles.test.default)
